@@ -44,7 +44,18 @@ git push origin v0.0.1
 
 发布页：<https://github.com/lyh543/video-compresser/releases>
 
-> 当前 APK 使用 debug 签名以便侧载安装；若需要长期升级或上架，应改为固定 keystore 签名。
+### 签名
+
+Release APK 使用固定 keystore 签名。CI 从仓库 Secrets 还原签名材料并生成 `android/key.properties`，需要配置：
+
+| Secret | 说明 |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | release keystore 的 Base64（单行） |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore 密码 |
+| `ANDROID_KEY_ALIAS` | key alias |
+| `ANDROID_KEY_PASSWORD` | key 密码 |
+
+本地构建可自行创建 `android/key.properties` 并指向本地 keystore；文件缺失时回退到 debug 签名，仅用于开发调试。**keystore 和密码请另行备份，丢失后无法覆盖升级已安装的应用。**
 
 ## 技术说明
 
