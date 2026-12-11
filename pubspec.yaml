@@ -1,0 +1,50 @@
+name: video_compressor
+description: "使用 H.265 硬件转码压缩本地视频"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  drift: ^2.36.0
+  drift_flutter: ^0.3.1
+  ffmpeg_kit_flutter_new_min: ^4.0.0
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  intl: ^0.20.3
+  material_ui: ^1.1.0
+  package_info_plus: ^10.2.2
+  path: ^1.9.1
+  path_provider: ^2.1.6
+  permission_handler: ^12.0.1
+  photo_manager: ^3.12.0
+  url_launcher: ^6.3.3
+  uuid: ^4.7.0
+  video_player: ^2.14.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  drift_dev: ^2.36.0
+  build_runner: ^2.17.1
+  flutter_launcher_icons: ^0.14.4
+  integration_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icon/app_icon.png
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/icon/app_icon.png
+  adaptive_icon_background: "#2E6B52"
+  adaptive_icon_foreground: assets/icon/icon_foreground.png
+  min_sdk_android: 26

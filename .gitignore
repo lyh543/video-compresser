@@ -1,0 +1,36 @@
+# Dart / Flutter
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+*.iml
+*.log
+.DS_Store
+
+# IDE
+.idea/
+.vscode/
+
+# FVM cache (the config .fvmrc is committed)
+.fvm/
+
+# Local Flutter/Android SDK, Gradle and pub caches — never commit (multi-GB)
+.tooling/
+
+# Android build output / local machine config
+android/.gradle/
+android/local.properties
+android/key.properties
+android/app/.cxx/
+android/.cxx/
+android/app/debug/
+android/app/profile/
+android/app/release/
+*.jks
+*.keystore
+*.apk
+*.aab
+
+# OS
+Thumbs.db

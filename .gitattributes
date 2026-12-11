@@ -1,0 +1,4 @@
+# Test media is stored with Git LFS.
+testmedia/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
+# Keep generated Dart files marked as generated.
+*.g.dart linguist-generated=true

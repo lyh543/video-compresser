@@ -1,0 +1,56 @@
+# 真机验收清单
+
+前置：`adb devices` 能看到设备；已安装 debug APK。
+
+```bash
+source .tooling/env.sh
+adb install -r build/app/outputs/flutter-apk/app-debug.apk
+adb shell am start -n com.videocompressor.video_compressor/.MainActivity
+adb logcat -s flutter:V AndroidRuntime:E ConversionService:V
+```
+
+## 基础流程
+
+1. 首启依次授予：视频访问、所有文件访问、通知、忽略电池优化。
+2. 视频页显示缩略图/时长/大小，按日期分组；单击可播放。
+3. 长按多选：删除、查看信息、全选、FAB 数字。
+4. 转换 Sheet：源码率、目标码率、预计体积；低于目标的默认不勾选，可勾回。
+5. 开始转换：SnackBar + 状态页出现任务 + 常驻通知（百分比 + 队列数）。
+6. 转换完成：原视频进入回收站，压缩结果在原路径；媒体库可播放。
+
+## 边界
+
+- 4K30 H.264 → 4K H.265，码率 20 Mbps
+- 竖屏（旋转元数据）视频
+- HEVC 源视频
+- HDR/10-bit 源（应默认跳过）
+- 无音轨视频
+- 4K60、长视频（>10 分钟）
+- 取消正在转换 / 取消排队
+- 转换中杀进程（`adb shell am force-stop`）后重启，任务应重新排队
+- 转换中锁屏 10 分钟，进度应继续
+- 置顶排队任务
+- 回收站：播放、多选、覆盖还原、保留两者还原
+- 存储不足、权限被撤销
+
+## 已知需真机确认
+
+- `-hwaccel mediacodec` 是否被该 FFmpeg 构建识别；否则自动走 `h264_mediacodec` / `hevc_mediacodec` 解码
+- 旋转元数据的输出方向
+- MediaCodec 编码器对 `-b:v` 的实际控制精度
+- 通知与前台服务在国产 ROM 后台策略下的存活情况
+
+## 2026-12-11 真机结果（Xiaomi Pad 5 / Android 13）
+
+已通过：
+
+- 1080p H.264 → H.265，CBR 目标 2 Mbps，实测视频轨 2.000 Mbps，总码率 2.002 Mbps
+- 转换完成：原视频进入回收站，输出写回原路径，MediaStore 行大小同步更新
+- 杀进程（`am force-stop`，进度 11%）后重启：任务自动重新排队并完成（attempt=1）
+- 转换中前台服务通知显示「正在转换 21%」，进度条 21/100；持有 `VideoCompressor:conversion` 部分唤醒锁
+- 取消：任务删除、临时目录清空、源文件不受影响
+- 回收站「覆盖」还原：压缩文件删除、原视频恢复、MediaStore 大小恢复为原值
+- 回收站「保留两者」还原：原视频恢复，压缩文件重命名为 `_h265`
+- 列表码率回退：HEVC 源显示 2.02 Mbps（不再「未知」），并自动提示「已是 H.265 且码率不高于目标」
+- 静默刷新：新增视频后切换 Tab 无需 loading 即出现；转换完成后列表自动更新大小/码率
+- 平板回收站网格改为自适应列数（最大 360dp）

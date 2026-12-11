@@ -1,0 +1,50 @@
+# 视频压缩 (VideoCompressor)
+
+使用 Android MediaCodec 硬件编解码，把手机中的视频转码为 H.265 (HEVC) 的 MP4，并按目标码率控制体积。
+
+## 功能
+
+- 媒体库按日期浏览视频，显示缩略图、时长、大小；长按多选后可删除或查看信息
+- 转换前预检：展示源码率、目标码率、预计输出体积；源码率低于目标或已是 H.265 时默认不勾选
+- 批量清晰度滑杆 + 单视频码率微调
+- 后台转换队列：进度、速度、剩余时间、置顶、取消；前台服务 + 部分唤醒锁 + 常驻进度通知
+- SQLite 持久化：进程被杀后可恢复排队任务，中断任务自动重跑
+- 转换完成后原视频移入应用内回收站，压缩结果写回原路径
+- 回收站：缩略图网格、播放、多选还原（覆盖压缩视频 / 保留两者 / 取消）
+- 设置：720p / 1080p / 4K 默认码率（按像素比例联动）、所有文件访问、通知、电池优化、关于
+
+## 构建
+
+需要 Flutter 3.50.3、JDK 21、Android SDK 36。首次构建：
+
+```bash
+flutter pub get
+dart run build_runner build
+flutter build apk --release
+```
+
+APK 输出在 `build/app/outputs/flutter-apk/`。本机开发工具链放在未提交的 `.tooling/` 目录中，无需提交。
+
+测试视频使用 Git LFS 管理：
+
+```bash
+git lfs install
+git clone git@github.com:lyh543/video-compresser.git
+```
+
+## 技术说明
+
+- 转码只改变码率，**不改变分辨率**，以保证 FFmpeg 全程使用 MediaCodec surface，避免 CPU 缩放。
+- 前台服务与唤醒锁由 `ConversionService` 持有；通知进度由 FFmpeg 的 statistics 回调驱动。
+- 临时文件位于应用外部存储目录，与原视频同卷，提交时通过 rename 原子替换。
+- 媒体移动/写回依赖「所有文件访问」(MANAGE_EXTERNAL_STORAGE)，适用于侧载分发。
+
+## 图标
+
+应用图标基于 Google Material Icons (`movie`、`file_download`) 组合修改，遵循 Apache License 2.0：
+
+- https://github.com/google/material-design-icons
+
+## 依赖
+
+- flutter_riverpod, drift (SQLite), photo_manager, ffmpeg_kit_flutter_new_min (LGPL, MediaCodec), video_player, permission_handler
