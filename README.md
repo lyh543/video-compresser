@@ -33,6 +33,19 @@ git lfs install
 git clone git@github.com:lyh543/video-compresser.git
 ```
 
+## 发布
+
+推送 `v*` tag 会触发 GitHub Actions（[`.github/workflows/release.yml`](.github/workflows/release.yml)）：校验 tag 与 `pubspec.yaml` 版本一致，运行 `flutter analyze` / `flutter test`，构建 release APK 并创建 GitHub Release。
+
+```bash
+git tag -a v0.0.1 -m "v0.0.1"
+git push origin v0.0.1
+```
+
+发布页：<https://github.com/lyh543/video-compresser/releases>
+
+> 当前 APK 使用 debug 签名以便侧载安装；若需要长期升级或上架，应改为固定 keystore 签名。
+
 ## 技术说明
 
 - 转码只改变码率，**不改变分辨率**，以保证 FFmpeg 全程使用 MediaCodec surface，避免 CPU 缩放。
