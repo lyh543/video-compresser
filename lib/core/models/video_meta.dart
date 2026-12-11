@@ -40,7 +40,9 @@ class VideoMeta {
       case 'video/mp4v-es':
         return 'MPEG-4';
       default:
-        return codec == null ? '未知' : codec!.replaceFirst('video/', '').toUpperCase();
+        return codec == null
+            ? '未知'
+            : codec!.replaceFirst('video/', '').toUpperCase();
     }
   }
 

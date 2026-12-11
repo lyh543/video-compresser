@@ -84,10 +84,10 @@ class AppDatabase extends _$AppDatabase {
       ..where((t) => t.status.isIn(TaskStatus.active))
       ..orderBy([
         (t) => OrderingTerm(
-              expression: CustomExpression<int>(
-                "CASE WHEN status IN ('running', 'committing') THEN 0 ELSE 1 END",
-              ),
-            ),
+          expression: CustomExpression<int>(
+            "CASE WHEN status IN ('running', 'committing') THEN 0 ELSE 1 END",
+          ),
+        ),
         (t) => OrderingTerm(expression: t.sortIndex),
       ]);
     return query.watch();
@@ -112,11 +112,15 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<List<ConversionTask>> tasksWithStatuses(List<String> statuses) {
-    return (select(conversionTasks)..where((t) => t.status.isIn(statuses))).get();
+    return (select(
+      conversionTasks,
+    )..where((t) => t.status.isIn(statuses))).get();
   }
 
   Future<ConversionTask?> taskById(String id) {
-    return (select(conversionTasks)..where((t) => t.id.equals(id))).getSingleOrNull();
+    return (select(
+      conversionTasks,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
   }
 
   Future<int> activeCount() async {
@@ -138,7 +142,9 @@ class AppDatabase extends _$AppDatabase {
 
   Future<int> nextSortIndex() async {
     final maxIndex = conversionTasks.sortIndex.max();
-    final row = await (selectOnly(conversionTasks)..addColumns([maxIndex])).getSingle();
+    final row = await (selectOnly(
+      conversionTasks,
+    )..addColumns([maxIndex])).getSingle();
     return (row.read(maxIndex) ?? 0) + 1;
   }
 
@@ -146,17 +152,22 @@ class AppDatabase extends _$AppDatabase {
     return into(conversionTasks).insert(task);
   }
 
-  Future<bool> markRunning(String id, String tempPath, DateTime startedAt) async {
-    final rows = await (update(conversionTasks)..where((t) => t.id.equals(id))).write(
-      ConversionTasksCompanion(
-        status: const Value(TaskStatus.running),
-        tempPath: Value(tempPath),
-        startedAt: Value(startedAt),
-        progress: const Value(0),
-        speed: const Value(null),
-        errorMessage: const Value(null),
-      ),
-    );
+  Future<bool> markRunning(
+    String id,
+    String tempPath,
+    DateTime startedAt,
+  ) async {
+    final rows = await (update(conversionTasks)..where((t) => t.id.equals(id)))
+        .write(
+          ConversionTasksCompanion(
+            status: const Value(TaskStatus.running),
+            tempPath: Value(tempPath),
+            startedAt: Value(startedAt),
+            progress: const Value(0),
+            speed: const Value(null),
+            errorMessage: const Value(null),
+          ),
+        );
     return rows > 0;
   }
 
@@ -227,12 +238,16 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> clearHistory() {
-    return (delete(conversionTasks)..where((t) => t.status.isIn(TaskStatus.history))).go();
+    return (delete(
+      conversionTasks,
+    )..where((t) => t.status.isIn(TaskStatus.history))).go();
   }
 
   Future<void> pinTask(String id) async {
     final minIndex = conversionTasks.sortIndex.min();
-    final row = await (selectOnly(conversionTasks)..addColumns([minIndex])).getSingle();
+    final row = await (selectOnly(
+      conversionTasks,
+    )..addColumns([minIndex])).getSingle();
     final newIndex = (row.read(minIndex) ?? 1) - 1;
     await (update(conversionTasks)..where((t) => t.id.equals(id))).write(
       ConversionTasksCompanion(sortIndex: Value(newIndex)),
@@ -243,7 +258,9 @@ class AppDatabase extends _$AppDatabase {
 
   Stream<List<TrashItem>> watchTrash() {
     final query = select(trashItems)
-      ..orderBy([(t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc)]);
+      ..orderBy([
+        (t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
+      ]);
     return query.watch();
   }
 
@@ -266,7 +283,9 @@ class AppDatabase extends _$AppDatabase {
   // ------------------------------------------------------------- settings
 
   Future<String?> getSetting(String key) async {
-    final row = await (select(appSettings)..where((t) => t.key.equals(key))).getSingleOrNull();
+    final row = await (select(
+      appSettings,
+    )..where((t) => t.key.equals(key))).getSingleOrNull();
     return row?.value;
   }
 
@@ -286,7 +305,9 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  Future<void> setIntSetting(String key, int value) => setSetting(key, '$value');
+  Future<void> setIntSetting(String key, int value) =>
+      setSetting(key, '$value');
 
-  Future<void> setBoolSetting(String key, bool value) => setSetting(key, '$value');
+  Future<void> setBoolSetting(String key, bool value) =>
+      setSetting(key, '$value');
 }

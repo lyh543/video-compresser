@@ -3,7 +3,10 @@ import 'package:material_ui/material_ui.dart';
 const Color kSeedColor = Color(0xFF2E6B52);
 
 ThemeData buildAppTheme(Brightness brightness) {
-  final scheme = ColorScheme.fromSeed(seedColor: kSeedColor, brightness: brightness);
+  final scheme = ColorScheme.fromSeed(
+    seedColor: kSeedColor,
+    brightness: brightness,
+  );
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,

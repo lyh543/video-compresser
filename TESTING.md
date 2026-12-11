@@ -54,3 +54,13 @@ adb logcat -s flutter:V AndroidRuntime:E ConversionService:V
 - 列表码率回退：HEVC 源显示 2.02 Mbps（不再「未知」），并自动提示「已是 H.265 且码率不高于目标」
 - 静默刷新：新增视频后切换 Tab 无需 loading 即出现；转换完成后列表自动更新大小/码率
 - 平板回收站网格改为自适应列数（最大 360dp）
+
+
+## 资源曲线限制
+
+Android 12+ 在多数设备上对普通应用隐藏 `/proc/stat`，GPU sysfs 也通常被 SELinux 拒绝。实现策略：
+
+- `/proc/stat` 可读时显示系统 CPU；否则回退到本应用进程 CPU，并在图表下标注「系统限制：CPU 仅统计本应用进程」。
+- 尝试读取 Adreno/Mali 常见 GPU 节点；不可读时显示 `GPU N/A` 与说明，不会崩溃或阻塞。
+- 图表仅在状态 Tab 可见且 App 前台时每秒采样；切换回来时会重置采样基线，避免跨空白期算出错误均值。
+- 已用 widget test 覆盖采样、GPU 不可用与销毁计时器。

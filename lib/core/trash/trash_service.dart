@@ -34,7 +34,10 @@ class TrashService {
   final AppDatabase db;
   final NativeBridge bridge;
 
-  Future<RestoreReport> restoreAll(List<TrashItem> items, RestoreMode mode) async {
+  Future<RestoreReport> restoreAll(
+    List<TrashItem> items,
+    RestoreMode mode,
+  ) async {
     var restored = 0;
     var failed = 0;
     String? firstError;
@@ -48,7 +51,11 @@ class TrashService {
         firstError ??= error.toString();
       }
     }
-    return RestoreReport(restored: restored, failed: failed, firstError: firstError);
+    return RestoreReport(
+      restored: restored,
+      failed: failed,
+      firstError: firstError,
+    );
   }
 
   Future<void> _restoreOne(TrashItem item, RestoreMode mode) async {
@@ -58,7 +65,9 @@ class TrashService {
     }
 
     final target = File(item.originalPath);
-    final converted = item.convertedPath == null ? null : File(item.convertedPath!);
+    final converted = item.convertedPath == null
+        ? null
+        : File(item.convertedPath!);
 
     // For overwrite mode the compressed file is parked next to its final
     // location instead of being deleted up-front. If anything goes wrong it

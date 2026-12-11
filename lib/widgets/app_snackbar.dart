@@ -16,11 +16,7 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showTransientSnackBar(
   final messenger = ScaffoldMessenger.of(context);
   messenger.hideCurrentSnackBar();
   final controller = messenger.showSnackBar(
-    SnackBar(
-      content: Text(message),
-      action: action,
-      duration: duration,
-    ),
+    SnackBar(content: Text(message), action: action, duration: duration),
   );
   Timer(duration, () {
     try {

@@ -5,6 +5,7 @@ import '../../app/providers.dart';
 import '../../core/db/database.dart';
 import '../../core/utils/format.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/resource_usage_chart.dart';
 
 class StatusPage extends ConsumerWidget {
   const StatusPage({super.key});
@@ -13,66 +14,84 @@ class StatusPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final activeAsync = ref.watch(activeTasksProvider);
     final historyAsync = ref.watch(historyTasksProvider);
+    final chartActive = ref.watch(homeTabProvider) == 1;
 
     return Scaffold(
       appBar: AppBar(title: const Text('状态')),
-      body: activeAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => EmptyState(
-          icon: Icons.error_outline,
-          title: '加载失败',
-          subtitle: '$error',
-        ),
-        data: (tasks) {
-          final running = tasks
-              .where((t) => t.status == TaskStatus.running || t.status == TaskStatus.committing)
-              .toList();
-          final queued = tasks.where((t) => t.status == TaskStatus.queued).toList();
-          final history = historyAsync.value ?? const <ConversionTask>[];
-
-          if (running.isEmpty && queued.isEmpty && history.isEmpty) {
-            return EmptyState(
-              icon: Icons.downloading_outlined,
-              title: '暂无转换任务',
-              subtitle: '在「视频」页长按选择视频，点击「转换」开始',
-              action: FilledButton(
-                onPressed: () => ref.read(homeTabProvider.notifier).select(0),
-                child: const Text('去选择视频'),
+      body: Column(
+        children: [
+          ResourceUsageCard(active: chartActive),
+          Expanded(
+            child: activeAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stack) => EmptyState(
+                icon: Icons.error_outline,
+                title: '加载失败',
+                subtitle: '$error',
               ),
-            );
-          }
+              data: (tasks) {
+                final running = tasks
+                    .where(
+                      (t) =>
+                          t.status == TaskStatus.running ||
+                          t.status == TaskStatus.committing,
+                    )
+                    .toList();
+                final queued = tasks
+                    .where((t) => t.status == TaskStatus.queued)
+                    .toList();
+                final history = historyAsync.value ?? const <ConversionTask>[];
 
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-            children: [
-              if (running.isNotEmpty) ...[
-                _SectionHeader(title: '正在转换', count: running.length),
-                for (final task in running) _RunningCard(task: task),
-              ],
-              if (queued.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                _SectionHeader(title: '排队中', count: queued.length),
-                for (var i = 0; i < queued.length; i++)
-                  _QueuedTile(task: queued[i], index: i),
-              ],
-              if (running.isEmpty && queued.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text(
-                    '队列已清空',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                if (running.isEmpty && queued.isEmpty && history.isEmpty) {
+                  return EmptyState(
+                    icon: Icons.downloading_outlined,
+                    title: '暂无转换任务',
+                    subtitle: '在「视频」页长按选择视频，点击「转换」开始',
+                    action: FilledButton(
+                      onPressed: () =>
+                          ref.read(homeTabProvider.notifier).select(0),
+                      child: const Text('去选择视频'),
+                    ),
+                  );
+                }
+
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                  children: [
+                    if (running.isNotEmpty) ...[
+                      _SectionHeader(title: '正在转换', count: running.length),
+                      for (final task in running) _RunningCard(task: task),
+                    ],
+                    if (queued.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      _SectionHeader(title: '排队中', count: queued.length),
+                      for (var i = 0; i < queued.length; i++)
+                        _QueuedTile(task: queued[i], index: i),
+                    ],
+                    if (running.isEmpty && queued.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Text(
+                          '队列已清空',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                          textAlign: TextAlign.center,
                         ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              if (history.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                _HistorySection(tasks: history),
-              ],
-            ],
-          );
-        },
+                      ),
+                    if (history.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      _HistorySection(tasks: history),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -143,7 +162,9 @@ class _RunningCard extends ConsumerWidget {
                         committing
                             ? '正在写回原位置…'
                             : '${formatBitrate(task.sourceBitrate)} → ${formatBitrate(task.targetBitrate)}',
-                        style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
@@ -166,12 +187,21 @@ class _RunningCard extends ConsumerWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                Text('$percent%', style: textTheme.titleSmall?.copyWith(color: scheme.primary)),
+                Text(
+                  '$percent%',
+                  style: textTheme.titleSmall?.copyWith(color: scheme.primary),
+                ),
                 const SizedBox(width: 12),
                 if (!committing) ...[
-                  Text('速度 ${formatSpeed(task.speed)}', style: textTheme.bodySmall),
+                  Text(
+                    '速度 ${formatSpeed(task.speed)}',
+                    style: textTheme.bodySmall,
+                  ),
                   const SizedBox(width: 12),
-                  Text('剩余 ${formatEta(remaining)}', style: textTheme.bodySmall),
+                  Text(
+                    '剩余 ${formatEta(remaining)}',
+                    style: textTheme.bodySmall,
+                  ),
                 ],
                 const Spacer(),
                 Text(formatBytes(task.sizeBytes), style: textTheme.bodySmall),
@@ -183,22 +213,33 @@ class _RunningCard extends ConsumerWidget {
     );
   }
 
-  Future<void> _confirmCancel(BuildContext context, WidgetRef ref, ConversionTask task) async {
+  Future<void> _confirmCancel(
+    BuildContext context,
+    WidgetRef ref,
+    ConversionTask task,
+  ) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('取消转换？'),
         content: Text('「${task.displayName}」的转换将停止，临时文件会被删除。'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('继续转换')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('取消任务')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('继续转换'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('取消任务'),
+          ),
         ],
       ),
     );
     if (confirmed != true || !context.mounted) return;
     await ref.read(queueEngineProvider).cancelTask(task.id);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已取消任务')));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('已取消任务')));
   }
 }
 
@@ -223,7 +264,9 @@ class _QueuedTile extends ConsumerWidget {
               backgroundColor: scheme.secondaryContainer,
               child: Text(
                 '${index + 1}',
-                style: textTheme.labelMedium?.copyWith(color: scheme.onSecondaryContainer),
+                style: textTheme.labelMedium?.copyWith(
+                  color: scheme.onSecondaryContainer,
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -240,14 +283,18 @@ class _QueuedTile extends ConsumerWidget {
                   const SizedBox(height: 2),
                   Text(
                     '${formatDuration(task.durationMs)} · ${formatBytes(task.sizeBytes)} · 目标 ${formatBitrate(task.targetBitrate)}',
-                    style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
             ),
             IconButton(
               tooltip: '置顶',
-              onPressed: index == 0 ? null : () => ref.read(queueEngineProvider).pinTask(task.id),
+              onPressed: index == 0
+                  ? null
+                  : () => ref.read(queueEngineProvider).pinTask(task.id),
               icon: const Icon(Icons.vertical_align_top, size: 20),
             ),
             IconButton(
@@ -264,7 +311,8 @@ class _QueuedTile extends ConsumerWidget {
   Future<void> _cancel(BuildContext context, WidgetRef ref) async {
     await ref.read(queueEngineProvider).cancelTask(task.id);
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('已从队列移除')));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('已从队列移除')));
   }
 }
 
@@ -280,15 +328,16 @@ class _HistorySection extends ConsumerWidget {
       childrenPadding: const EdgeInsets.only(bottom: 8),
       shape: const Border(),
       collapsedShape: const Border(),
-      title: Text('最近完成 (${tasks.length})', style: Theme.of(context).textTheme.titleMedium),
+      title: Text(
+        '最近完成 (${tasks.length})',
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
       trailing: IconButton(
         tooltip: '清空记录',
         onPressed: () => ref.read(appDatabaseProvider).clearHistory(),
         icon: const Icon(Icons.delete_sweep_outlined),
       ),
-      children: [
-        for (final task in tasks) _HistoryTile(task: task),
-      ],
+      children: [for (final task in tasks) _HistoryTile(task: task)],
     );
   }
 }
@@ -312,7 +361,11 @@ class _HistoryTile extends StatelessWidget {
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 8),
       leading: Icon(icon, color: color, size: 22),
-      title: Text(task.displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: Text(
+        task.displayName,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
       subtitle: task.errorMessage == null
           ? Text(
               '$label · ${task.finishedAt == null ? '' : _formatTime(task.finishedAt!)}',

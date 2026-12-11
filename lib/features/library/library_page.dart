@@ -22,7 +22,8 @@ class LibraryPage extends ConsumerStatefulWidget {
   ConsumerState<LibraryPage> createState() => _LibraryPageState();
 }
 
-class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingObserver {
+class _LibraryPageState extends ConsumerState<LibraryPage>
+    with WidgetsBindingObserver {
   final ScrollController _scrollController = ScrollController();
 
   PermissionState? _permission;
@@ -81,7 +82,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
     final allFiles = await permissions.hasAllFilesAccess();
     final notifications = await permissions.hasNotificationPermission();
     if (!mounted) return;
-    final shouldReload = _permission != null &&
+    final shouldReload =
+        _permission != null &&
         _permission!.hasAccess &&
         _items.isEmpty &&
         !_loading;
@@ -89,7 +91,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
       _allFilesGranted = allFiles;
       _notificationsGranted = notifications;
     });
-    if (shouldReload) unawaited(_reload());
+    if (shouldReload) {
+      unawaited(_reload());
+    }
   }
 
   Future<void> _reload() async {
@@ -126,7 +130,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
   /// Refreshes page 0 without showing a loading state. The list is only
   /// replaced when the ids or the basic metadata actually changed.
   Future<void> _silentRefresh() async {
-    if (_silentRefreshing || _loading || (_permission?.hasAccess != true)) return;
+    if (_silentRefreshing || _loading || (_permission?.hasAccess != true)) {
+      return;
+    }
     _silentRefreshing = true;
     try {
       final repository = ref.read(mediaRepositoryProvider);
@@ -141,7 +147,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
         for (var i = 0; i < fresh.length; i++) {
           final a = _items[i];
           final b = fresh[i];
-          if (a.id != b.id || a.sizeBytes != b.sizeBytes || a.durationMs != b.durationMs) {
+          if (a.id != b.id ||
+              a.sizeBytes != b.sizeBytes ||
+              a.durationMs != b.durationMs) {
             changed = true;
             break;
           }
@@ -170,7 +178,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
     if (_loadingMore || !_hasMore || _loading) return;
     setState(() => _loadingMore = true);
     try {
-      final items = await ref.read(mediaRepositoryProvider).loadVideos(page: _page, size: 40);
+      final items = await ref
+          .read(mediaRepositoryProvider)
+          .loadVideos(page: _page, size: 40);
       if (!mounted) return;
       setState(() {
         _items.addAll(items);
@@ -185,7 +195,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
-    if (_scrollController.position.pixels > _scrollController.position.maxScrollExtent - 400) {
+    if (_scrollController.position.pixels >
+        _scrollController.position.maxScrollExtent - 400) {
       _loadMore();
     }
   }
@@ -212,7 +223,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text('未获得「所有文件访问」权限，无法移动原视频'),
-          action: SnackBarAction(label: '去设置', onPressed: permissions.openSettings),
+          action: SnackBarAction(
+            label: '去设置',
+            onPressed: permissions.openSettings,
+          ),
         ),
       );
     }
@@ -246,30 +260,33 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
     });
   }
 
-  List<VideoItem> get _selectedItems => _items.where((e) => _selected.contains(e.id)).toList();
+  List<VideoItem> get _selectedItems =>
+      _items.where((e) => _selected.contains(e.id)).toList();
 
   Future<void> _startConversion() async {
     if (_busy) return;
     final selected = _selectedItems;
     if (selected.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('长按视频进入多选，再点击右下角「转换」')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('长按视频进入多选，再点击右下角「转换」')));
       return;
     }
     if (!_allFilesGranted) {
-      final granted = await ref.read(appPermissionsProvider).requestAllFilesAccess();
+      final granted = await ref
+          .read(appPermissionsProvider)
+          .requestAllFilesAccess();
       if (!mounted) return;
       setState(() => _allFilesGranted = granted);
       if (!granted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('需要「所有文件访问」权限才能移动原视频')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('需要「所有文件访问」权限才能移动原视频')));
         return;
       }
     }
     if (!_notificationsGranted) {
-      final granted = await ref.read(appPermissionsProvider).requestNotificationPermission();
+      final granted = await ref
+          .read(appPermissionsProvider)
+          .requestNotificationPermission();
       if (!mounted) return;
       setState(() => _notificationsGranted = granted);
     }
@@ -311,7 +328,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
         title: Text('删除 ${items.length} 个视频？'),
         content: const Text('视频将从设备中删除，此操作不可撤销。'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('取消')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
             child: const Text('删除'),
@@ -321,12 +341,13 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
     );
     if (confirmed != true || !mounted) return;
 
-    final ok = await ref.read(mediaRepositoryProvider).deleteVideos(items.map((e) => e.id).toList());
+    final ok = await ref
+        .read(mediaRepositoryProvider)
+        .deleteVideos(items.map((e) => e.id).toList());
     if (!mounted) return;
     _exitSelection();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(ok ? '已删除' : '部分视频删除失败')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(ok ? '已删除' : '部分视频删除失败')));
     await _reload();
   }
 
@@ -347,7 +368,11 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
                   ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: Text(video.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    title: Text(
+                      video.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     subtitle: Text(
                       '${formatDuration(video.durationMs)} · ${formatBytes(video.sizeBytes)} · ${video.resolutionLabel} · ${formatBitrate(video.estimatedBitrate)}',
                     ),
@@ -356,7 +381,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('关闭')),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('关闭'),
+            ),
           ],
         ),
       );
@@ -377,7 +405,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
     if (!mounted) return;
     Navigator.of(context, rootNavigator: true).pop();
     if (meta == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('无法读取视频信息')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('无法读取视频信息')));
       return;
     }
     final metaValue = meta;
@@ -391,9 +420,15 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
             mainAxisSize: MainAxisSize.min,
             children: [
               _InfoRow(label: '路径', value: item.path),
-              _InfoRow(label: '时长', value: formatDuration(metaValue.durationMs)),
+              _InfoRow(
+                label: '时长',
+                value: formatDuration(metaValue.durationMs),
+              ),
               _InfoRow(label: '大小', value: formatBytes(item.sizeBytes)),
-              _InfoRow(label: '分辨率', value: '${metaValue.width} × ${metaValue.height}'),
+              _InfoRow(
+                label: '分辨率',
+                value: '${metaValue.width} × ${metaValue.height}',
+              ),
               _InfoRow(label: '编码', value: metaValue.codecLabel),
               _InfoRow(label: '码率', value: formatBitrate(metaValue.bitrate)),
               _InfoRow(label: '旋转', value: '${metaValue.rotation}°'),
@@ -402,7 +437,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('关闭')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('关闭'),
+          ),
         ],
       ),
     );
@@ -410,11 +448,14 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
 
   void _play(VideoItem item) {
     if (item.path.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('无法读取视频文件')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('无法读取视频文件')));
       return;
     }
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (context) => PlayerPage(path: item.path, title: item.title)),
+      MaterialPageRoute<void>(
+        builder: (context) => PlayerPage(path: item.path, title: item.title),
+      ),
     );
   }
 
@@ -435,7 +476,10 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
     return Scaffold(
       appBar: _selectionMode
           ? AppBar(
-              leading: IconButton(icon: const Icon(Icons.close), onPressed: _exitSelection),
+              leading: IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: _exitSelection,
+              ),
               title: Text('已选 ${_selected.length} 个'),
               actions: [
                 IconButton(
@@ -478,7 +522,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
           : null,
       body: !granted
           ? _PermissionView(
-              denied: permission == PermissionState.denied ||
+              denied:
+                  permission == PermissionState.denied ||
                   permission == PermissionState.restricted,
               onGrant: _requestPermission,
             )
@@ -486,11 +531,14 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
               onRefresh: _reload,
               child: Column(
                 children: [
-                  if (!_allFilesGranted) _AllFilesBanner(onGrant: _requestAllFiles),
+                  if (!_allFilesGranted)
+                    _AllFilesBanner(onGrant: _requestAllFiles),
                   if (!_notificationsGranted)
                     _NotificationBanner(
                       onGrant: () async {
-                        final ok = await ref.read(appPermissionsProvider).requestNotificationPermission();
+                        final ok = await ref
+                            .read(appPermissionsProvider)
+                            .requestNotificationPermission();
                         if (mounted) setState(() => _notificationsGranted = ok);
                       },
                     ),
@@ -535,8 +583,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
         }
         final item = _items[index];
         final previous = index == 0 ? null : _items[index - 1];
-        final showHeader = previous == null ||
-            !_isSameDay(previous.createdAt, item.createdAt);
+        final showHeader =
+            previous == null || !_isSameDay(previous.createdAt, item.createdAt);
         final tile = _VideoTile(
           item: item,
           selected: _selected.contains(item.id),
@@ -559,9 +607,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> with WidgetsBindingOb
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
               child: Text(
                 _dateLabel(item.createdAt),
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(color: Theme.of(context).colorScheme.primary),
               ),
             ),
             tile,
@@ -621,19 +668,30 @@ class _VideoTile extends StatelessWidget {
             children: [
               Stack(
                 children: [
-                  VideoThumbnail(item: item, width: 104, height: 68, borderRadius: 12),
+                  VideoThumbnail(
+                    item: item,
+                    width: 104,
+                    height: 68,
+                    borderRadius: 12,
+                  ),
                   Positioned(
                     right: 4,
                     bottom: 4,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.66),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
                         formatDuration(item.durationMs),
-                        style: const TextStyle(color: Colors.white, fontSize: 10),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                        ),
                       ),
                     ),
                   ),
@@ -642,7 +700,9 @@ class _VideoTile extends StatelessWidget {
                       left: 4,
                       top: 4,
                       child: Icon(
-                        selected ? Icons.check_circle : Icons.radio_button_unchecked,
+                        selected
+                            ? Icons.check_circle
+                            : Icons.radio_button_unchecked,
                         size: 22,
                         color: selected ? scheme.primary : Colors.white,
                       ),
@@ -663,7 +723,9 @@ class _VideoTile extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text(
                       '${item.sizeLabel} · ${item.resolutionLabel} · ${formatBitrate(item.estimatedBitrate)}',
-                      style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -700,7 +762,8 @@ class _InfoRow extends StatelessWidget {
           Expanded(
             child: SelectableText(
               value,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(fontWeight: FontWeight.w500),
             ),
           ),
         ],
@@ -749,14 +812,16 @@ class _AllFilesBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.folder_special_outlined, color: scheme.onTertiaryContainer),
+          Icon(
+            Icons.folder_special_outlined,
+            color: scheme.onTertiaryContainer,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               '需要「所有文件访问」权限，才能把原视频移入回收站',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onTertiaryContainer,
-                  ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.onTertiaryContainer),
             ),
           ),
           TextButton(onPressed: onGrant, child: const Text('授权')),
@@ -783,14 +848,16 @@ class _NotificationBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.notifications_outlined, color: scheme.onSecondaryContainer),
+          Icon(
+            Icons.notifications_outlined,
+            color: scheme.onSecondaryContainer,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               '开启通知权限可查看常驻的转换进度',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSecondaryContainer,
-                  ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSecondaryContainer),
             ),
           ),
           TextButton(onPressed: onGrant, child: const Text('开启')),

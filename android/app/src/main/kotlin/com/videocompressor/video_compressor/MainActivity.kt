@@ -13,6 +13,7 @@ import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
@@ -29,6 +30,11 @@ class MainActivity : FlutterActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var channel: MethodChannel? = null
     private var pendingOpenStatus = false
+    private var lastSystemCpuTotal = -1L
+    private var lastSystemCpuIdle = -1L
+    private var lastProcessCpuMs = -1L
+    private var lastProcessCpuAt = -1L
+    private var systemCpuReadable = true
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -108,6 +114,22 @@ class MainActivity : FlutterActivity() {
                         result.success(hasNotificationPermission())
                     }
 
+                    "gpuUsage" -> {
+                        result.success(readGpuUsage())
+                    }
+
+                    "cpuUsage" -> {
+                        result.success(readCpuUsage())
+                    }
+
+                    "resetCpuUsage" -> {
+                        lastSystemCpuTotal = -1L
+                        lastSystemCpuIdle = -1L
+                        lastProcessCpuMs = -1L
+                        lastProcessCpuAt = -1L
+                        result.success(true)
+                    }
+
                     "consumeOpenStatus" -> {
                         val value = pendingOpenStatus
                         pendingOpenStatus = false
@@ -128,6 +150,112 @@ class MainActivity : FlutterActivity() {
             } catch (_: Exception) {
             }
         }
+    }
+
+    /**
+     * Best-effort GPU utilisation. Android exposes no public API for this;
+     * vendor sysfs nodes are only readable on some devices (often root only).
+     * Everything is caught so an unavailable node simply returns unsupported.
+     */
+    /**
+     * Android 12+ denies /proc/stat to apps on many devices, so this falls
+     * back to the CPU time of our own process. Both scopes are reported so the
+     * UI can label the value honestly.
+     */
+    private fun readCpuUsage(): Map<String, Any?> {
+        if (systemCpuReadable) {
+            try {
+                val line = File("/proc/stat").useLines { lines ->
+                    lines.firstOrNull { it.startsWith("cpu ") }
+                }
+                if (line != null) {
+                    val values = line.trim().split(Regex("\\s+"))
+                        .drop(1)
+                        .mapNotNull { it.toLongOrNull() }
+                    if (values.size >= 4) {
+                        val idle = values[3] + (if (values.size > 4) values[4] else 0L)
+                        val total = values.sum()
+                        val previousTotal = lastSystemCpuTotal
+                        val previousIdle = lastSystemCpuIdle
+                        lastSystemCpuTotal = total
+                        lastSystemCpuIdle = idle
+                        if (previousTotal >= 0 && total > previousTotal) {
+                            val usage = (total - previousTotal - (idle - previousIdle)).toDouble() /
+                                (total - previousTotal) * 100.0
+                            return mapOf(
+                                "percent" to usage.coerceIn(0.0, 100.0),
+                                "scope" to "system",
+                            )
+                        }
+                        return mapOf("percent" to null, "scope" to "system")
+                    }
+                }
+            } catch (_: Exception) {
+                systemCpuReadable = false
+            }
+        }
+
+        val cpuMs = android.os.Process.getElapsedCpuTime()
+        val now = SystemClock.elapsedRealtime()
+        val previousMs = lastProcessCpuMs
+        val previousAt = lastProcessCpuAt
+        lastProcessCpuMs = cpuMs
+        lastProcessCpuAt = now
+        if (previousMs >= 0 && now > previousAt) {
+            val cores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+            val usage = (cpuMs - previousMs).toDouble() / ((now - previousAt) * cores) * 100.0
+            return mapOf(
+                "percent" to usage.coerceIn(0.0, 100.0),
+                "scope" to "app",
+            )
+        }
+        return mapOf("percent" to null, "scope" to "app")
+    }
+
+    private fun readGpuUsage(): Map<String, Any?> {
+        val paths = listOf(
+            "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage",
+            "/sys/class/kgsl/kgsl-3d0/gpubusy",
+            "/sys/class/kgsl/kgsl-3d0/gpu_utilization",
+            "/sys/class/kgsl/kgsl-3d0/devfreq/gpu_load",
+            "/sys/class/misc/mali0/device/utilisation",
+            "/sys/class/misc/mali0/device/gpu_utilisation",
+            "/sys/kernel/gpu/gpu_busy",
+            "/sys/kernel/gpu/gpu_utilization",
+            "/sys/class/devfreq/gpu/load",
+            "/sys/devices/platform/gpu/utilisation",
+            "/sys/devices/platform/mali.0/utilisation",
+            "/sys/devices/platform/ff9a0000.gpu/utilisation",
+        )
+        for (path in paths) {
+            val raw = try {
+                File(path).readText()
+            } catch (_: Exception) {
+                continue
+            }
+            val percent = parseGpuPercent(raw) ?: continue
+            return mapOf("supported" to true, "percent" to percent, "source" to path)
+        }
+        return mapOf("supported" to false, "percent" to null, "source" to null)
+    }
+
+    private fun parseGpuPercent(raw: String): Double? {
+        val text = raw.trim()
+        if (text.isEmpty()) return null
+
+        val single = text.removeSuffix("%").trim().toDoubleOrNull()
+        if (single != null && single in 0.0..100.0) return single
+
+        // kgsl gpubusy exposes cumulative "busy total" counters.
+        val parts = text.split(Regex("\\s+"))
+        if (parts.size >= 2) {
+            val busy = parts[0].toDoubleOrNull()
+            val total = parts[1].toDoubleOrNull()
+            if (busy != null && total != null && total > 0) {
+                return (busy / total * 100.0).coerceIn(0.0, 100.0)
+            }
+        }
+        return null
     }
 
     private fun hasNotificationPermission(): Boolean {

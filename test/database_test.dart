@@ -13,7 +13,11 @@ void main() {
     await db.close();
   });
 
-  ConversionTasksCompanion task(String id, int sortIndex, {String status = TaskStatus.queued}) {
+  ConversionTasksCompanion task(
+    String id,
+    int sortIndex, {
+    String status = TaskStatus.queued,
+  }) {
     return ConversionTasksCompanion.insert(
       id: id,
       sourcePath: '/tmp/$id.mp4',

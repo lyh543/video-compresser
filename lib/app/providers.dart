@@ -14,7 +14,9 @@ final appDatabaseProvider = Provider<AppDatabase>(
 
 final nativeBridgeProvider = Provider<NativeBridge>((ref) => NativeBridge());
 
-final mediaRepositoryProvider = Provider<MediaRepository>((ref) => MediaRepository());
+final mediaRepositoryProvider = Provider<MediaRepository>(
+  (ref) => MediaRepository(),
+);
 
 final settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => SettingsRepository(ref.watch(appDatabaseProvider)),
@@ -62,7 +64,9 @@ class LibraryRefresh extends Notifier<int> {
   void bump() => state++;
 }
 
-final libraryRefreshProvider = NotifierProvider<LibraryRefresh, int>(LibraryRefresh.new);
+final libraryRefreshProvider = NotifierProvider<LibraryRefresh, int>(
+  LibraryRefresh.new,
+);
 
 class HomeTab extends Notifier<int> {
   @override

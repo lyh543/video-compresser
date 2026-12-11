@@ -6,12 +6,18 @@ import '../models/video_item.dart';
 class MediaRepository {
   AssetPathEntity? _allVideos;
 
-  static const PermissionRequestOption _permissionOption = PermissionRequestOption(
-    androidPermission: AndroidPermission(type: RequestType.video, mediaLocation: false),
-  );
+  static const PermissionRequestOption _permissionOption =
+      PermissionRequestOption(
+        androidPermission: AndroidPermission(
+          type: RequestType.video,
+          mediaLocation: false,
+        ),
+      );
 
   Future<PermissionState> requestPermission() {
-    return PhotoManager.requestPermissionExtend(requestOption: _permissionOption);
+    return PhotoManager.requestPermissionExtend(
+      requestOption: _permissionOption,
+    );
   }
 
   Future<PermissionState> checkPermission() {

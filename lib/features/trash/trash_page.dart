@@ -94,7 +94,10 @@ class _TrashPageState extends ConsumerState<TrashPage> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('取消'),
+          ),
         ],
       ),
     );
@@ -192,7 +195,9 @@ class _TrashPageState extends ConsumerState<TrashPage> {
                   },
                   icon: const Icon(Icons.restore),
                   label: Text('还原 (${_selected.length})'),
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
                 ),
               ),
             )
@@ -231,7 +236,11 @@ class _TrashTile extends StatelessWidget {
             children: [
               if (item.thumbPath == null)
                 Center(
-                  child: Icon(Icons.movie_outlined, color: scheme.onSurfaceVariant, size: 32),
+                  child: Icon(
+                    Icons.movie_outlined,
+                    color: scheme.onSurfaceVariant,
+                    size: 32,
+                  ),
                 )
               else
                 Image.file(
@@ -239,7 +248,11 @@ class _TrashTile extends StatelessWidget {
                   fit: BoxFit.cover,
                   gaplessPlayback: true,
                   errorBuilder: (context, error, stack) => Center(
-                    child: Icon(Icons.movie_outlined, color: scheme.onSurfaceVariant, size: 32),
+                    child: Icon(
+                      Icons.movie_outlined,
+                      color: scheme.onSurfaceVariant,
+                      size: 32,
+                    ),
                   ),
                 ),
               if (selected)
@@ -301,8 +314,8 @@ class _RestoreOption extends StatelessWidget {
                   Text(
                     subtitle,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),

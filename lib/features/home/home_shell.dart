@@ -38,11 +38,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     return Scaffold(
       body: IndexedStack(
         index: index,
-        children: const [
-          LibraryPage(),
-          StatusPage(),
-          SettingsPage(),
-        ],
+        children: const [LibraryPage(), StatusPage(), SettingsPage()],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: index,
@@ -81,10 +77,6 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   }
 
   Widget _badge({required Widget icon, required int count}) {
-    return Badge(
-      isLabelVisible: count > 0,
-      label: Text('$count'),
-      child: icon,
-    );
+    return Badge(isLabelVisible: count > 0, label: Text('$count'), child: icon);
   }
 }

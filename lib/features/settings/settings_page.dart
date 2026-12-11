@@ -13,7 +13,8 @@ class SettingsPage extends ConsumerStatefulWidget {
   ConsumerState<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends ConsumerState<SettingsPage> with WidgetsBindingObserver {
+class _SettingsPageState extends ConsumerState<SettingsPage>
+    with WidgetsBindingObserver {
   Map<BitrateBucket, int> _presets = Map.of(kDefaultPresets);
   bool _linkSliders = true;
   bool _loaded = false;
@@ -123,15 +124,19 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with WidgetsBinding
                         const SizedBox(height: 2),
                         Text(
                           '滑杆量程与像素数成比例（1 : 2.25 : 9），相同位置清晰度接近',
-                          style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                          style: textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                         const SizedBox(height: 8),
-                        for (final bucket in kBuckets) _PresetSlider(
-                          bucket: bucket,
-                          value: _presets[bucket] ?? bucket.defaultMbps,
-                          onChanged: (value) => _onPresetChanged(bucket, value),
-                          onChangeEnd: (_) => _persistPresets(),
-                        ),
+                        for (final bucket in kBuckets)
+                          _PresetSlider(
+                            bucket: bucket,
+                            value: _presets[bucket] ?? bucket.defaultMbps,
+                            onChanged: (value) =>
+                                _onPresetChanged(bucket, value),
+                            onChangeEnd: (_) => _persistPresets(),
+                          ),
                         const Divider(height: 20),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
@@ -149,10 +154,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with WidgetsBinding
                   child: ListTile(
                     leading: const Icon(Icons.delete_outline),
                     title: const Text('回收站'),
-                    subtitle: Text(trashCount == 0 ? '暂无视频' : '$trashCount 个视频'),
+                    subtitle: Text(
+                      trashCount == 0 ? '暂无视频' : '$trashCount 个视频',
+                    ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (context) => const TrashPage()),
+                      MaterialPageRoute<void>(
+                        builder: (context) => const TrashPage(),
+                      ),
                     ),
                   ),
                 ),
@@ -166,7 +175,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with WidgetsBinding
                         subtitle: '移动原视频到回收站、写回原位置',
                         granted: _allFiles,
                         onGrant: () async {
-                          await ref.read(appPermissionsProvider).requestAllFilesAccess();
+                          await ref
+                              .read(appPermissionsProvider)
+                              .requestAllFilesAccess();
                           await _refreshPermissions();
                         },
                       ),
@@ -177,7 +188,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with WidgetsBinding
                         subtitle: '显示常驻的转换进度通知',
                         granted: _notifications,
                         onGrant: () async {
-                          await ref.read(appPermissionsProvider).requestNotificationPermission();
+                          await ref
+                              .read(appPermissionsProvider)
+                              .requestNotificationPermission();
                           await _refreshPermissions();
                         },
                       ),
@@ -188,7 +201,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with WidgetsBinding
                         subtitle: '避免后台转换被系统中断',
                         granted: _batteryOptimized,
                         onGrant: () async {
-                          await ref.read(appPermissionsProvider).requestIgnoreBatteryOptimizations();
+                          await ref
+                              .read(appPermissionsProvider)
+                              .requestIgnoreBatteryOptimizations();
                           await _refreshPermissions();
                         },
                       ),
@@ -202,7 +217,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> with WidgetsBinding
                     title: const Text('关于应用'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (context) => const AboutPage()),
+                      MaterialPageRoute<void>(
+                        builder: (context) => const AboutPage(),
+                      ),
                     ),
                   ),
                 ),
@@ -288,7 +305,11 @@ class _PermissionTile extends StatelessWidget {
 }
 
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.title, {required this.textTheme, required this.scheme});
+  const _SectionTitle(
+    this.title, {
+    required this.textTheme,
+    required this.scheme,
+  });
 
   final String title;
   final TextTheme textTheme;

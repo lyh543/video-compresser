@@ -55,7 +55,9 @@ String formatEta(int? remainingMs) {
 String shortenFileName(String name, {int maxLength = 28}) {
   if (name.length <= maxLength) return name;
   final dot = name.lastIndexOf('.');
-  final extension = dot > 0 && name.length - dot <= 6 ? name.substring(dot) : '';
+  final extension = dot > 0 && name.length - dot <= 6
+      ? name.substring(dot)
+      : '';
   final stem = extension.isEmpty ? name : name.substring(0, dot);
   final keep = math.max(4, maxLength - extension.length - 1);
   return '${stem.substring(0, keep)}…$extension';

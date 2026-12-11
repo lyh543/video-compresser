@@ -141,7 +141,11 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
       _batchT = t;
       for (final entry in _entries) {
         entry.targetMbps = entry.bucket.denormalize(t);
-        entry.skipReason = _reasonFor(entry.video, entry.meta, entry.targetMbps);
+        entry.skipReason = _reasonFor(
+          entry.video,
+          entry.meta,
+          entry.targetMbps,
+        );
       }
     });
   }
@@ -154,7 +158,11 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: Text(entry.bucket.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              title: Text(
+                entry.bucket.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -187,7 +195,10 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
                 ],
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('取消'),
+                ),
                 FilledButton(
                   onPressed: () => Navigator.pop(context, value),
                   child: const Text('确定'),
@@ -225,11 +236,19 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final selected = _entries.where((e) => e.selected).toList();
-    final selectedDuration = selected.fold<int>(0, (sum, e) => sum + e.meta.durationMs);
-    final sourceBytes = selected.fold<int>(0, (sum, e) => sum + e.video.sizeBytes);
+    final selectedDuration = selected.fold<int>(
+      0,
+      (sum, e) => sum + e.meta.durationMs,
+    );
+    final sourceBytes = selected.fold<int>(
+      0,
+      (sum, e) => sum + e.video.sizeBytes,
+    );
     final estimatedBytes = selected.fold<int>(
       0,
-      (sum, e) => sum + ((e.targetBps / 8 + 16000) * (e.meta.durationMs / 1000)).round(),
+      (sum, e) =>
+          sum +
+          ((e.targetBps / 8 + 16000) * (e.meta.durationMs / 1000)).round(),
     );
 
     return SizedBox(
@@ -260,7 +279,9 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
                       const SizedBox(height: 2),
                       Text(
                         '${widget.videos.length} 个视频 · 已选 ${selected.length} 个',
-                        style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
@@ -294,7 +315,10 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
-                  child: Text('读取视频信息失败：$_loadError', textAlign: TextAlign.center),
+                  child: Text(
+                    '读取视频信息失败：$_loadError',
+                    textAlign: TextAlign.center,
+                  ),
                 ),
               ),
             )
@@ -311,26 +335,47 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
                         spacing: 16,
                         runSpacing: 6,
                         children: [
-                          _SummaryItem(label: '总时长', value: formatDuration(selectedDuration)),
-                          _SummaryItem(label: '原始大小', value: formatBytes(sourceBytes)),
-                          _SummaryItem(label: '预计输出', value: formatBytes(estimatedBytes)),
+                          _SummaryItem(
+                            label: '总时长',
+                            value: formatDuration(selectedDuration),
+                          ),
+                          _SummaryItem(
+                            label: '原始大小',
+                            value: formatBytes(sourceBytes),
+                          ),
+                          _SummaryItem(
+                            label: '预计输出',
+                            value: formatBytes(estimatedBytes),
+                          ),
                           _SummaryItem(
                             label: '预计节省',
-                            value: formatBytes((sourceBytes - estimatedBytes).clamp(0, 1 << 62)),
+                            value: formatBytes(
+                              (sourceBytes - estimatedBytes).clamp(0, 1 << 62),
+                            ),
                           ),
                         ],
                       ),
-                      if (selected.any((e) => e.meta.bitrate != null && e.meta.bitrate! < e.targetBps))
+                      if (selected.any(
+                        (e) =>
+                            e.meta.bitrate != null &&
+                            e.meta.bitrate! < e.targetBps,
+                      ))
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
                           child: Row(
                             children: [
-                              Icon(Icons.info_outline, size: 16, color: scheme.primary),
+                              Icon(
+                                Icons.info_outline,
+                                size: 16,
+                                color: scheme.primary,
+                              ),
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
                                   '有视频的目标码率高于源码率，输出文件可能更大',
-                                  style: textTheme.bodySmall?.copyWith(color: scheme.primary),
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: scheme.primary,
+                                  ),
                                 ),
                               ),
                             ],
@@ -349,12 +394,16 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
                   const SizedBox(width: 8),
                   Text(
                     '${(_batchT * 100).round()}%',
-                    style: textTheme.bodyMedium?.copyWith(color: scheme.primary),
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: scheme.primary,
+                    ),
                   ),
                   const Spacer(),
                   Text(
                     '按分辨率比例',
-                    style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -368,7 +417,8 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
               child: ListView.separated(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 itemCount: _entries.length,
-                separatorBuilder: (context, index) => const Divider(height: 1, indent: 84),
+                separatorBuilder: (context, index) =>
+                    const Divider(height: 1, indent: 84),
                 itemBuilder: (context, index) {
                   final entry = _entries[index];
                   return _EntryTile(
@@ -390,13 +440,19 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
                       onPressed: selected.isEmpty ? null : _submit,
                       icon: const Icon(Icons.play_arrow),
                       label: Text('开始转换 (${selected.length})'),
-                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(50),
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      selected.isEmpty ? '请至少勾选一个视频' : '转换期间请保持应用运行，可随时在状态页查看进度',
+                      selected.isEmpty
+                          ? '请至少勾选一个视频'
+                          : '转换期间请保持应用运行，可随时在状态页查看进度',
                       textAlign: TextAlign.center,
-                      style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -422,7 +478,11 @@ class _SummaryItem extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: scheme.onSurfaceVariant),
+        ),
         Text(value, style: Theme.of(context).textTheme.titleSmall),
       ],
     );
@@ -430,7 +490,11 @@ class _SummaryItem extends StatelessWidget {
 }
 
 class _EntryTile extends StatelessWidget {
-  const _EntryTile({required this.entry, required this.onToggle, required this.onEdit});
+  const _EntryTile({
+    required this.entry,
+    required this.onToggle,
+    required this.onEdit,
+  });
 
   final _Entry entry;
   final VoidCallback onToggle;
@@ -462,12 +526,16 @@ class _EntryTile extends StatelessWidget {
                     entry.video.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+                    style: textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     '${formatDuration(entry.meta.durationMs)} · ${formatBytes(entry.video.sizeBytes)} · ${entry.meta.codecLabel}',
-                    style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: 3),
                   Text(
@@ -479,12 +547,18 @@ class _EntryTile extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 3),
                       child: Row(
                         children: [
-                          Icon(Icons.info_outline, size: 13, color: scheme.tertiary),
+                          Icon(
+                            Icons.info_outline,
+                            size: 13,
+                            color: scheme.tertiary,
+                          ),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
                               entry.skipReason!,
-                              style: textTheme.bodySmall?.copyWith(color: scheme.tertiary),
+                              style: textTheme.bodySmall?.copyWith(
+                                color: scheme.tertiary,
+                              ),
                             ),
                           ),
                         ],

@@ -12,7 +12,10 @@ class AppPermissions {
   Future<PermissionState> requestMediaPermission() async {
     return PhotoManager.requestPermissionExtend(
       requestOption: const PermissionRequestOption(
-        androidPermission: AndroidPermission(type: RequestType.video, mediaLocation: false),
+        androidPermission: AndroidPermission(
+          type: RequestType.video,
+          mediaLocation: false,
+        ),
       ),
     );
   }
@@ -20,7 +23,10 @@ class AppPermissions {
   Future<PermissionState> mediaPermissionState() {
     return PhotoManager.getPermissionState(
       requestOption: const PermissionRequestOption(
-        androidPermission: AndroidPermission(type: RequestType.video, mediaLocation: false),
+        androidPermission: AndroidPermission(
+          type: RequestType.video,
+          mediaLocation: false,
+        ),
       ),
     );
   }

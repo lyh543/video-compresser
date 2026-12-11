@@ -1,11 +1,13 @@
 import 'package:flutter/services.dart';
 
+import '../models/cpu_usage.dart';
+import '../models/gpu_usage.dart';
 import '../models/video_meta.dart';
 
 /// Thin wrapper around the small native Android bridge.
 class NativeBridge {
   NativeBridge({MethodChannel? channel})
-      : _channel = channel ?? const MethodChannel('video_compressor/native');
+    : _channel = channel ?? const MethodChannel('video_compressor/native');
 
   final MethodChannel _channel;
   VoidCallback? _onStatusTap;
@@ -23,10 +25,10 @@ class NativeBridge {
 
   Future<Uint8List?> extractThumbnail(String path, {int width = 480}) async {
     try {
-      return await _channel.invokeMethod<Uint8List>(
-        'extractThumbnail',
-        {'path': path, 'width': width},
-      );
+      return await _channel.invokeMethod<Uint8List>('extractThumbnail', {
+        'path': path,
+        'width': width,
+      });
     } catch (_) {
       return null;
     }
@@ -89,9 +91,36 @@ class NativeBridge {
     }
   }
 
+  Future<CpuUsage> cpuUsage() async {
+    try {
+      final map = await _channel.invokeMapMethod<String, dynamic>('cpuUsage');
+      if (map == null) return const CpuUsage(scope: 'system');
+      return CpuUsage.fromMap(map);
+    } catch (_) {
+      return const CpuUsage(scope: 'system');
+    }
+  }
+
+  Future<void> resetCpuUsage() async {
+    try {
+      await _channel.invokeMethod<void>('resetCpuUsage');
+    } catch (_) {}
+  }
+
+  Future<GpuUsage> gpuUsage() async {
+    try {
+      final map = await _channel.invokeMapMethod<String, dynamic>('gpuUsage');
+      if (map == null) return GpuUsage.unsupported;
+      return GpuUsage.fromMap(map);
+    } catch (_) {
+      return GpuUsage.unsupported;
+    }
+  }
+
   Future<bool> hasNotificationPermission() async {
     try {
-      return await _channel.invokeMethod<bool>('notificationPermission') ?? true;
+      return await _channel.invokeMethod<bool>('notificationPermission') ??
+          true;
     } catch (_) {
       return true;
     }

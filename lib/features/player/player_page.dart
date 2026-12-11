@@ -55,66 +55,71 @@ class _PlayerPageState extends State<PlayerPage> {
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(_error!, style: const TextStyle(color: Colors.white70)),
+                child: Text(
+                  _error!,
+                  style: const TextStyle(color: Colors.white70),
+                ),
               ),
             )
           : controller == null || !controller.value.isInitialized
-              ? const Center(child: CircularProgressIndicator())
-              : Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Center(
-                        child: AspectRatio(
-                          aspectRatio: controller.value.aspectRatio,
-                          child: VideoPlayer(controller),
-                        ),
-                      ),
+          ? const Center(child: CircularProgressIndicator())
+          : Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Center(
+                    child: AspectRatio(
+                      aspectRatio: controller.value.aspectRatio,
+                      child: VideoPlayer(controller),
                     ),
-                    ValueListenableBuilder<VideoPlayerValue>(
-                      valueListenable: controller,
-                      builder: (context, value, child) {
-                        return Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-                          child: Column(
+                  ),
+                ),
+                ValueListenableBuilder<VideoPlayerValue>(
+                  valueListenable: controller,
+                  builder: (context, value, child) {
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                      child: Column(
+                        children: [
+                          VideoProgressIndicator(
+                            controller,
+                            allowScrubbing: true,
+                            colors: const VideoProgressColors(
+                              playedColor: Colors.white,
+                              bufferedColor: Colors.white38,
+                              backgroundColor: Colors.white24,
+                            ),
+                          ),
+                          Row(
                             children: [
-                              VideoProgressIndicator(
-                                controller,
-                                allowScrubbing: true,
-                                colors: const VideoProgressColors(
-                                  playedColor: Colors.white,
-                                  bufferedColor: Colors.white38,
-                                  backgroundColor: Colors.white24,
+                              IconButton(
+                                onPressed: () {
+                                  if (value.isPlaying) {
+                                    controller.pause();
+                                  } else {
+                                    controller.play();
+                                  }
+                                },
+                                icon: Icon(
+                                  value.isPlaying
+                                      ? Icons.pause
+                                      : Icons.play_arrow,
+                                  color: Colors.white,
                                 ),
                               ),
-                              Row(
-                                children: [
-                                  IconButton(
-                                    onPressed: () {
-                                      if (value.isPlaying) {
-                                        controller.pause();
-                                      } else {
-                                        controller.play();
-                                      }
-                                    },
-                                    icon: Icon(
-                                      value.isPlaying ? Icons.pause : Icons.play_arrow,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${_time(value.position)} / ${_time(value.duration)}',
-                                    style: const TextStyle(color: Colors.white70),
-                                  ),
-                                ],
+                              Text(
+                                '${_time(value.position)} / ${_time(value.duration)}',
+                                style: const TextStyle(color: Colors.white70),
                               ),
                             ],
                           ),
-                        );
-                      },
-                    ),
-                  ],
+                        ],
+                      ),
+                    );
+                  },
                 ),
+              ],
+            ),
     );
   }
 

@@ -87,7 +87,11 @@ class _VideoThumbnailState extends State<VideoThumbnail> {
 
   Widget _placeholder(ColorScheme scheme) {
     return Center(
-      child: Icon(Icons.movie_outlined, color: scheme.onSurfaceVariant, size: 26),
+      child: Icon(
+        Icons.movie_outlined,
+        color: scheme.onSurfaceVariant,
+        size: 26,
+      ),
     );
   }
 }
@@ -117,14 +121,24 @@ class FileThumbnail extends StatelessWidget {
         child: ColoredBox(
           color: scheme.surfaceContainerHighest,
           child: path == null
-              ? Center(child: Icon(Icons.movie_outlined, color: scheme.onSurfaceVariant, size: 26))
+              ? Center(
+                  child: Icon(
+                    Icons.movie_outlined,
+                    color: scheme.onSurfaceVariant,
+                    size: 26,
+                  ),
+                )
               : Image.file(
                   File(path!),
                   fit: BoxFit.cover,
                   gaplessPlayback: true,
                   filterQuality: FilterQuality.low,
                   errorBuilder: (context, error, stack) => Center(
-                    child: Icon(Icons.movie_outlined, color: scheme.onSurfaceVariant, size: 26),
+                    child: Icon(
+                      Icons.movie_outlined,
+                      color: scheme.onSurfaceVariant,
+                      size: 26,
+                    ),
                   ),
                 ),
         ),

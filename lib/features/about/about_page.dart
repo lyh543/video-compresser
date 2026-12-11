@@ -39,11 +39,15 @@ class AboutPage extends StatelessWidget {
             future: PackageInfo.fromPlatform(),
             builder: (context, snapshot) {
               final info = snapshot.data;
-              final version = info == null ? '' : '${info.version} (${info.buildNumber})';
+              final version = info == null
+                  ? ''
+                  : '${info.version} (${info.buildNumber})';
               return Text(
                 version.isEmpty ? '' : '版本 $version',
                 textAlign: TextAlign.center,
-                style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               );
             },
           ),
@@ -51,7 +55,9 @@ class AboutPage extends StatelessWidget {
           Text(
             '将视频转码为 H.265，按目标码率控制体积。原视频保留在应用内回收站。',
             textAlign: TextAlign.center,
-            style: textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            style: textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 28),
           Card(
@@ -74,7 +80,11 @@ class AboutPage extends StatelessWidget {
                     applicationName: '视频压缩',
                     applicationIcon: Padding(
                       padding: const EdgeInsets.all(8),
-                      child: Image.asset('assets/icon/app_icon.png', width: 48, height: 48),
+                      child: Image.asset(
+                        'assets/icon/app_icon.png',
+                        width: 48,
+                        height: 48,
+                      ),
                     ),
                   ),
                 ),
@@ -91,13 +101,17 @@ class AboutPage extends StatelessWidget {
           Text(
             '转换过程完全在本地完成，不会上传任何视频。',
             textAlign: TextAlign.center,
-            style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            style: textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
             '图标基于 Google Material Icons（Apache-2.0）',
             textAlign: TextAlign.center,
-            style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            style: textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),

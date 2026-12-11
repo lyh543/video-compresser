@@ -147,7 +147,9 @@ class QueueEngine {
           mediaId: Value(video.id),
           sourcePath: video.path,
           displayName: video.title,
-          durationMs: video.durationMs > 0 ? video.durationMs : request.meta.durationMs,
+          durationMs: video.durationMs > 0
+              ? video.durationMs
+              : request.meta.durationMs,
           sizeBytes: video.sizeBytes,
           width: video.width > 0 ? video.width : request.meta.width,
           height: video.height > 0 ? video.height : request.meta.height,
@@ -429,7 +431,10 @@ class QueueEngine {
 
     final source = File(task.sourcePath);
     final trashDir = await _trashDirectory();
-    final trashPath = p.join(trashDir.path, '${task.id}_${p.basename(task.sourcePath)}');
+    final trashPath = p.join(
+      trashDir.path,
+      '${task.id}_${p.basename(task.sourcePath)}',
+    );
     final trash = File(trashPath);
 
     await db.markCommitting(task.id);
@@ -481,7 +486,10 @@ class QueueEngine {
   Future<void> _recoverCommit(ConversionTask task) async {
     final source = File(task.sourcePath);
     final trashDir = await _trashDirectory();
-    final trashPath = p.join(trashDir.path, '${task.id}_${p.basename(task.sourcePath)}');
+    final trashPath = p.join(
+      trashDir.path,
+      '${task.id}_${p.basename(task.sourcePath)}',
+    );
     final trash = File(trashPath);
     final temp = task.tempPath == null ? null : File(task.tempPath!);
     final tempExists = temp != null && await temp.exists();
@@ -521,7 +529,10 @@ class QueueEngine {
     await bridge.refreshMedia(task.sourcePath);
   }
 
-  Future<String?> _createThumbnail(ConversionTask task, String videoPath) async {
+  Future<String?> _createThumbnail(
+    ConversionTask task,
+    String videoPath,
+  ) async {
     final bytes = await bridge.extractThumbnail(videoPath, width: 480);
     if (bytes == null || bytes.isEmpty) return null;
     final dir = await _thumbDirectory();

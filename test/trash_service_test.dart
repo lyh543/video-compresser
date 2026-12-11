@@ -29,8 +29,10 @@ void main() {
   });
 
   Future<TrashItem> seed() async {
-    final original = File('${dir.path}/video.mp4')..writeAsStringSync('converted');
-    final trashFile = File('${dir.path}/video.mp4.trashed')..writeAsStringSync('original');
+    final original = File('${dir.path}/video.mp4')
+      ..writeAsStringSync('converted');
+    final trashFile = File('${dir.path}/video.mp4.trashed')
+      ..writeAsStringSync('original');
     final thumb = File('${dir.path}/thumb.jpg')..writeAsBytesSync([1, 2, 3]);
     await db.insertTrashItem(
       TrashItemsCompanion.insert(
@@ -57,17 +59,20 @@ void main() {
     expect(await db.allTrashItems(), isEmpty);
   });
 
-  test('keepBoth restores the original and renames the compressed file', () async {
-    final item = await seed();
-    final report = await service.restoreAll([item], RestoreMode.keepBoth);
+  test(
+    'keepBoth restores the original and renames the compressed file',
+    () async {
+      final item = await seed();
+      final report = await service.restoreAll([item], RestoreMode.keepBoth);
 
-    expect(report.restored, 1);
-    expect(File(item.originalPath).readAsStringSync(), 'original');
-    final renamed = File('${dir.path}/video_h265.mp4');
-    expect(renamed.existsSync(), true);
-    expect(renamed.readAsStringSync(), 'converted');
-    expect(await db.allTrashItems(), isEmpty);
-  });
+      expect(report.restored, 1);
+      expect(File(item.originalPath).readAsStringSync(), 'original');
+      final renamed = File('${dir.path}/video_h265.mp4');
+      expect(renamed.existsSync(), true);
+      expect(renamed.readAsStringSync(), 'converted');
+      expect(await db.allTrashItems(), isEmpty);
+    },
+  );
 
   test('missing trash file is reported as a failure', () async {
     final item = await seed();
