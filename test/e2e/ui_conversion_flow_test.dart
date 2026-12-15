@@ -47,8 +47,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('holiday.mp4'), findsOneWidget);
 
-    // Enter selection and open the conversion sheet.
-    await tester.longPress(find.text('holiday.mp4'));
+    // Tapping the text area enters selection; the sheet opens from the FAB.
+    await tester.tap(find.text('holiday.mp4'));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('已选 1 个'), findsOneWidget);
 

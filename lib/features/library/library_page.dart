@@ -232,24 +232,14 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
     }
   }
 
-  void _toggleSelection(VideoItem item, {bool forceAdd = false}) {
+  void _toggleSelection(VideoItem item) {
     setState(() {
-      if (forceAdd) {
-        _selectionMode = true;
-        _selected.add(item.id);
-        return;
-      }
-      if (!_selectionMode) {
-        _selectionMode = true;
-      }
       if (_selected.contains(item.id)) {
         _selected.remove(item.id);
       } else {
         _selected.add(item.id);
       }
-      if (_selected.isEmpty) {
-        _selectionMode = false;
-      }
+      _selectionMode = _selected.isNotEmpty;
     });
   }
 
@@ -267,8 +257,9 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
     if (_busy) return;
     final selected = _selectedItems;
     if (selected.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('长按视频进入多选，再点击右下角「转换」')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('点选视频或左上角复选框后，再点击右下角「转换」')));
       return;
     }
     if (!_allFilesGranted) {
@@ -586,18 +577,11 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
         final showHeader =
             previous == null || !_isSameDay(previous.createdAt, item.createdAt);
         final tile = _VideoTile(
+          key: ValueKey(item.id),
           item: item,
           selected: _selected.contains(item.id),
-          selectionMode: _selectionMode,
-          onTap: () {
-            if (_selectionMode) {
-              _toggleSelection(item);
-            } else {
-              _play(item);
-            }
-          },
-          onLongPress: () => _toggleSelection(item, forceAdd: true),
           onToggle: () => _toggleSelection(item),
+          onPreview: () => _play(item),
         );
         if (!showHeader) return tile;
         return Column(
@@ -638,76 +622,85 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
 
 class _VideoTile extends StatelessWidget {
   const _VideoTile({
+    super.key,
     required this.item,
     required this.selected,
-    required this.selectionMode,
-    required this.onTap,
-    required this.onLongPress,
     required this.onToggle,
+    required this.onPreview,
   });
 
   final VideoItem item;
   final bool selected;
-  final bool selectionMode;
-  final VoidCallback onTap;
-  final VoidCallback onLongPress;
   final VoidCallback onToggle;
+  final VoidCallback onPreview;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    return Container(
-      color: selected ? scheme.primaryContainer.withValues(alpha: 0.35) : null,
+    return ColoredBox(
+      // Always keep the ColoredBox in the tree: Container(color: null) omits
+      // it, which changes the ancestor depth and recreates the thumbnail state
+      // (the preview would flash) whenever selection toggles.
+      color: selected
+          ? scheme.primaryContainer.withValues(alpha: 0.35)
+          : Colors.transparent,
       child: InkWell(
-        onTap: onTap,
-        onLongPress: onLongPress,
+        onTap: onToggle,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Row(
             children: [
-              Stack(
-                children: [
-                  VideoThumbnail(
-                    item: item,
-                    width: 104,
-                    height: 68,
-                    borderRadius: 12,
-                  ),
-                  Positioned(
-                    right: 4,
-                    bottom: 4,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 1,
+              SizedBox(
+                width: 104,
+                height: 68,
+                child: GestureDetector(
+                  key: ValueKey('preview-${item.id}'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onPreview,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      VideoThumbnail(
+                        key: ValueKey('thumb-${item.id}'),
+                        item: item,
+                        width: 104,
+                        height: 68,
+                        borderRadius: 12,
                       ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.66),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        formatDuration(item.durationMs),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
+                      Positioned(
+                        right: 4,
+                        bottom: 4,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.66),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            formatDuration(item.durationMs),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  if (selectionMode)
-                    Positioned(
-                      left: 4,
-                      top: 4,
-                      child: Icon(
-                        selected
-                            ? Icons.check_circle
-                            : Icons.radio_button_unchecked,
-                        size: 22,
-                        color: selected ? scheme.primary : Colors.white,
+                      Positioned(
+                        left: 2,
+                        top: 2,
+                        child: _ThumbnailCheckbox(
+                          key: ValueKey('select-${item.id}'),
+                          selected: selected,
+                          onTap: onToggle,
+                        ),
                       ),
-                    ),
-                ],
+                    ],
+                  ),
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -730,11 +723,46 @@ class _VideoTile extends StatelessWidget {
                   ],
                 ),
               ),
-              if (selectionMode)
-                Checkbox(value: selected, onChanged: (_) => onToggle())
-              else
-                Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ThumbnailCheckbox extends StatelessWidget {
+  const _ThumbnailCheckbox({
+    super.key,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: selected ? '取消选择视频' : '选择视频',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          width: 34,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.3),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            selected ? Icons.check_circle : Icons.radio_button_unchecked,
+            size: 22,
+            color: selected ? scheme.primary : Colors.white,
           ),
         ),
       ),
