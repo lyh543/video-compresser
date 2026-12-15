@@ -189,6 +189,17 @@ class $ConversionTasksTable extends ConversionTasks
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _outputPathMeta = const VerificationMeta(
+    'outputPath',
+  );
+  @override
+  late final GeneratedColumn<String> outputPath = GeneratedColumn<String>(
+    'output_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _errorMessageMeta = const VerificationMeta(
     'errorMessage',
   );
@@ -264,6 +275,7 @@ class $ConversionTasksTable extends ConversionTasks
     speed,
     sortIndex,
     tempPath,
+    outputPath,
     errorMessage,
     attempt,
     createdAt,
@@ -413,6 +425,12 @@ class $ConversionTasksTable extends ConversionTasks
         tempPath.isAcceptableOrUnknown(data['temp_path']!, _tempPathMeta),
       );
     }
+    if (data.containsKey('output_path')) {
+      context.handle(
+        _outputPathMeta,
+        outputPath.isAcceptableOrUnknown(data['output_path']!, _outputPathMeta),
+      );
+    }
     if (data.containsKey('error_message')) {
       context.handle(
         _errorMessageMeta,
@@ -525,6 +543,10 @@ class $ConversionTasksTable extends ConversionTasks
         DriftSqlType.string,
         data['${effectivePrefix}temp_path'],
       ),
+      outputPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}output_path'],
+      ),
       errorMessage: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}error_message'],
@@ -572,6 +594,7 @@ class ConversionTask extends DataClass implements Insertable<ConversionTask> {
   final double? speed;
   final int sortIndex;
   final String? tempPath;
+  final String? outputPath;
   final String? errorMessage;
   final int attempt;
   final DateTime createdAt;
@@ -595,6 +618,7 @@ class ConversionTask extends DataClass implements Insertable<ConversionTask> {
     this.speed,
     required this.sortIndex,
     this.tempPath,
+    this.outputPath,
     this.errorMessage,
     required this.attempt,
     required this.createdAt,
@@ -628,6 +652,9 @@ class ConversionTask extends DataClass implements Insertable<ConversionTask> {
     map['sort_index'] = Variable<int>(sortIndex);
     if (!nullToAbsent || tempPath != null) {
       map['temp_path'] = Variable<String>(tempPath);
+    }
+    if (!nullToAbsent || outputPath != null) {
+      map['output_path'] = Variable<String>(outputPath);
     }
     if (!nullToAbsent || errorMessage != null) {
       map['error_message'] = Variable<String>(errorMessage);
@@ -670,6 +697,9 @@ class ConversionTask extends DataClass implements Insertable<ConversionTask> {
       tempPath: tempPath == null && nullToAbsent
           ? const Value.absent()
           : Value(tempPath),
+      outputPath: outputPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(outputPath),
       errorMessage: errorMessage == null && nullToAbsent
           ? const Value.absent()
           : Value(errorMessage),
@@ -707,6 +737,7 @@ class ConversionTask extends DataClass implements Insertable<ConversionTask> {
       speed: serializer.fromJson<double?>(json['speed']),
       sortIndex: serializer.fromJson<int>(json['sortIndex']),
       tempPath: serializer.fromJson<String?>(json['tempPath']),
+      outputPath: serializer.fromJson<String?>(json['outputPath']),
       errorMessage: serializer.fromJson<String?>(json['errorMessage']),
       attempt: serializer.fromJson<int>(json['attempt']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -735,6 +766,7 @@ class ConversionTask extends DataClass implements Insertable<ConversionTask> {
       'speed': serializer.toJson<double?>(speed),
       'sortIndex': serializer.toJson<int>(sortIndex),
       'tempPath': serializer.toJson<String?>(tempPath),
+      'outputPath': serializer.toJson<String?>(outputPath),
       'errorMessage': serializer.toJson<String?>(errorMessage),
       'attempt': serializer.toJson<int>(attempt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -761,6 +793,7 @@ class ConversionTask extends DataClass implements Insertable<ConversionTask> {
     Value<double?> speed = const Value.absent(),
     int? sortIndex,
     Value<String?> tempPath = const Value.absent(),
+    Value<String?> outputPath = const Value.absent(),
     Value<String?> errorMessage = const Value.absent(),
     int? attempt,
     DateTime? createdAt,
@@ -786,6 +819,7 @@ class ConversionTask extends DataClass implements Insertable<ConversionTask> {
     speed: speed.present ? speed.value : this.speed,
     sortIndex: sortIndex ?? this.sortIndex,
     tempPath: tempPath.present ? tempPath.value : this.tempPath,
+    outputPath: outputPath.present ? outputPath.value : this.outputPath,
     errorMessage: errorMessage.present ? errorMessage.value : this.errorMessage,
     attempt: attempt ?? this.attempt,
     createdAt: createdAt ?? this.createdAt,
@@ -823,6 +857,9 @@ class ConversionTask extends DataClass implements Insertable<ConversionTask> {
       speed: data.speed.present ? data.speed.value : this.speed,
       sortIndex: data.sortIndex.present ? data.sortIndex.value : this.sortIndex,
       tempPath: data.tempPath.present ? data.tempPath.value : this.tempPath,
+      outputPath: data.outputPath.present
+          ? data.outputPath.value
+          : this.outputPath,
       errorMessage: data.errorMessage.present
           ? data.errorMessage.value
           : this.errorMessage,
@@ -855,6 +892,7 @@ class ConversionTask extends DataClass implements Insertable<ConversionTask> {
           ..write('speed: $speed, ')
           ..write('sortIndex: $sortIndex, ')
           ..write('tempPath: $tempPath, ')
+          ..write('outputPath: $outputPath, ')
           ..write('errorMessage: $errorMessage, ')
           ..write('attempt: $attempt, ')
           ..write('createdAt: $createdAt, ')
@@ -883,6 +921,7 @@ class ConversionTask extends DataClass implements Insertable<ConversionTask> {
     speed,
     sortIndex,
     tempPath,
+    outputPath,
     errorMessage,
     attempt,
     createdAt,
@@ -910,6 +949,7 @@ class ConversionTask extends DataClass implements Insertable<ConversionTask> {
           other.speed == this.speed &&
           other.sortIndex == this.sortIndex &&
           other.tempPath == this.tempPath &&
+          other.outputPath == this.outputPath &&
           other.errorMessage == this.errorMessage &&
           other.attempt == this.attempt &&
           other.createdAt == this.createdAt &&
@@ -935,6 +975,7 @@ class ConversionTasksCompanion extends UpdateCompanion<ConversionTask> {
   final Value<double?> speed;
   final Value<int> sortIndex;
   final Value<String?> tempPath;
+  final Value<String?> outputPath;
   final Value<String?> errorMessage;
   final Value<int> attempt;
   final Value<DateTime> createdAt;
@@ -959,6 +1000,7 @@ class ConversionTasksCompanion extends UpdateCompanion<ConversionTask> {
     this.speed = const Value.absent(),
     this.sortIndex = const Value.absent(),
     this.tempPath = const Value.absent(),
+    this.outputPath = const Value.absent(),
     this.errorMessage = const Value.absent(),
     this.attempt = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -984,6 +1026,7 @@ class ConversionTasksCompanion extends UpdateCompanion<ConversionTask> {
     this.speed = const Value.absent(),
     required int sortIndex,
     this.tempPath = const Value.absent(),
+    this.outputPath = const Value.absent(),
     this.errorMessage = const Value.absent(),
     this.attempt = const Value.absent(),
     required DateTime createdAt,
@@ -1019,6 +1062,7 @@ class ConversionTasksCompanion extends UpdateCompanion<ConversionTask> {
     Expression<double>? speed,
     Expression<int>? sortIndex,
     Expression<String>? tempPath,
+    Expression<String>? outputPath,
     Expression<String>? errorMessage,
     Expression<int>? attempt,
     Expression<DateTime>? createdAt,
@@ -1044,6 +1088,7 @@ class ConversionTasksCompanion extends UpdateCompanion<ConversionTask> {
       if (speed != null) 'speed': speed,
       if (sortIndex != null) 'sort_index': sortIndex,
       if (tempPath != null) 'temp_path': tempPath,
+      if (outputPath != null) 'output_path': outputPath,
       if (errorMessage != null) 'error_message': errorMessage,
       if (attempt != null) 'attempt': attempt,
       if (createdAt != null) 'created_at': createdAt,
@@ -1071,6 +1116,7 @@ class ConversionTasksCompanion extends UpdateCompanion<ConversionTask> {
     Value<double?>? speed,
     Value<int>? sortIndex,
     Value<String?>? tempPath,
+    Value<String?>? outputPath,
     Value<String?>? errorMessage,
     Value<int>? attempt,
     Value<DateTime>? createdAt,
@@ -1096,6 +1142,7 @@ class ConversionTasksCompanion extends UpdateCompanion<ConversionTask> {
       speed: speed ?? this.speed,
       sortIndex: sortIndex ?? this.sortIndex,
       tempPath: tempPath ?? this.tempPath,
+      outputPath: outputPath ?? this.outputPath,
       errorMessage: errorMessage ?? this.errorMessage,
       attempt: attempt ?? this.attempt,
       createdAt: createdAt ?? this.createdAt,
@@ -1159,6 +1206,9 @@ class ConversionTasksCompanion extends UpdateCompanion<ConversionTask> {
     if (tempPath.present) {
       map['temp_path'] = Variable<String>(tempPath.value);
     }
+    if (outputPath.present) {
+      map['output_path'] = Variable<String>(outputPath.value);
+    }
     if (errorMessage.present) {
       map['error_message'] = Variable<String>(errorMessage.value);
     }
@@ -1200,6 +1250,7 @@ class ConversionTasksCompanion extends UpdateCompanion<ConversionTask> {
           ..write('speed: $speed, ')
           ..write('sortIndex: $sortIndex, ')
           ..write('tempPath: $tempPath, ')
+          ..write('outputPath: $outputPath, ')
           ..write('errorMessage: $errorMessage, ')
           ..write('attempt: $attempt, ')
           ..write('createdAt: $createdAt, ')
@@ -2034,6 +2085,7 @@ typedef $$ConversionTasksTableCreateCompanionBuilder =
       Value<double?> speed,
       required int sortIndex,
       Value<String?> tempPath,
+      Value<String?> outputPath,
       Value<String?> errorMessage,
       Value<int> attempt,
       required DateTime createdAt,
@@ -2060,6 +2112,7 @@ typedef $$ConversionTasksTableUpdateCompanionBuilder =
       Value<double?> speed,
       Value<int> sortIndex,
       Value<String?> tempPath,
+      Value<String?> outputPath,
       Value<String?> errorMessage,
       Value<int> attempt,
       Value<DateTime> createdAt,
@@ -2159,6 +2212,11 @@ class $$ConversionTasksTableFilterComposer
 
   ColumnFilters<String> get tempPath => $composableBuilder(
     column: $table.tempPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get outputPath => $composableBuilder(
+    column: $table.outputPath,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2282,6 +2340,11 @@ class $$ConversionTasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get outputPath => $composableBuilder(
+    column: $table.outputPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get errorMessage => $composableBuilder(
     column: $table.errorMessage,
     builder: (column) => ColumnOrderings(column),
@@ -2380,6 +2443,11 @@ class $$ConversionTasksTableAnnotationComposer
   GeneratedColumn<String> get tempPath =>
       $composableBuilder(column: $table.tempPath, builder: (column) => column);
 
+  GeneratedColumn<String> get outputPath => $composableBuilder(
+    column: $table.outputPath,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get errorMessage => $composableBuilder(
     column: $table.errorMessage,
     builder: (column) => column,
@@ -2454,6 +2522,7 @@ class $$ConversionTasksTableTableManager
                 Value<double?> speed = const Value.absent(),
                 Value<int> sortIndex = const Value.absent(),
                 Value<String?> tempPath = const Value.absent(),
+                Value<String?> outputPath = const Value.absent(),
                 Value<String?> errorMessage = const Value.absent(),
                 Value<int> attempt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -2478,6 +2547,7 @@ class $$ConversionTasksTableTableManager
                 speed: speed,
                 sortIndex: sortIndex,
                 tempPath: tempPath,
+                outputPath: outputPath,
                 errorMessage: errorMessage,
                 attempt: attempt,
                 createdAt: createdAt,
@@ -2504,6 +2574,7 @@ class $$ConversionTasksTableTableManager
                 Value<double?> speed = const Value.absent(),
                 required int sortIndex,
                 Value<String?> tempPath = const Value.absent(),
+                Value<String?> outputPath = const Value.absent(),
                 Value<String?> errorMessage = const Value.absent(),
                 Value<int> attempt = const Value.absent(),
                 required DateTime createdAt,
@@ -2528,6 +2599,7 @@ class $$ConversionTasksTableTableManager
                 speed: speed,
                 sortIndex: sortIndex,
                 tempPath: tempPath,
+                outputPath: outputPath,
                 errorMessage: errorMessage,
                 attempt: attempt,
                 createdAt: createdAt,

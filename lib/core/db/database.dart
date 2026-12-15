@@ -34,6 +34,7 @@ class ConversionTasks extends Table {
   RealColumn get speed => real().nullable()();
   IntColumn get sortIndex => integer()();
   TextColumn get tempPath => text().nullable()();
+  TextColumn get outputPath => text().nullable()();
   TextColumn get errorMessage => text().nullable()();
   IntColumn get attempt => integer().withDefault(const Constant(0))();
 
@@ -75,7 +76,17 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(conversionTasks, conversionTasks.outputPath);
+      }
+    },
+  );
 
   // ---------------------------------------------------------------- tasks
 
@@ -162,6 +173,7 @@ class AppDatabase extends _$AppDatabase {
           ConversionTasksCompanion(
             status: const Value(TaskStatus.running),
             tempPath: Value(tempPath),
+            outputPath: const Value(null),
             startedAt: Value(startedAt),
             progress: const Value(0),
             speed: const Value(null),
@@ -171,9 +183,14 @@ class AppDatabase extends _$AppDatabase {
     return rows > 0;
   }
 
-  Future<void> markCommitting(String id) {
+  Future<void> markCommitting(String id, {String? outputPath}) {
     return (update(conversionTasks)..where((t) => t.id.equals(id))).write(
-      const ConversionTasksCompanion(status: Value(TaskStatus.committing)),
+      ConversionTasksCompanion(
+        status: const Value(TaskStatus.committing),
+        outputPath: outputPath == null
+            ? const Value.absent()
+            : Value(outputPath),
+      ),
     );
   }
 

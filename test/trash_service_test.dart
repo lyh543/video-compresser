@@ -59,6 +59,22 @@ void main() {
     expect(await db.allTrashItems(), isEmpty);
   });
 
+  test('restore preserves the original modification time', () async {
+    final item = await seed();
+    final oldDate = DateTime(2020, 1, 2, 3, 4, 5);
+    File(item.trashPath).setLastModifiedSync(oldDate);
+
+    final report = await service.restoreAll([item], RestoreMode.overwrite);
+
+    expect(report.restored, 1);
+    final restored = File(item.originalPath);
+    expect(restored.readAsStringSync(), 'original');
+    expect(
+      restored.lastModifiedSync().millisecondsSinceEpoch ~/ 1000,
+      oldDate.millisecondsSinceEpoch ~/ 1000,
+    );
+  });
+
   test(
     'keepBoth restores the original and renames the compressed file',
     () async {

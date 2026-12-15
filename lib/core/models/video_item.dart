@@ -23,6 +23,13 @@ class VideoItem {
   final int width;
   final int height;
   final int sizeBytes;
+
+  /// Date used for grouping/sorting in the library.
+  ///
+  /// This is the asset's modification date rather than its creation date:
+  /// moving a video out of the media store and restoring it later resets
+  /// Android's `DATE_ADDED` to the rescan time, while the file's modification
+  /// date is preserved by the conversion and trash/restore code.
   final DateTime? createdAt;
   final AssetEntity? asset;
 
@@ -53,7 +60,7 @@ class VideoItem {
       width: asset.width,
       height: asset.height,
       sizeBytes: size,
-      createdAt: asset.createDateTime,
+      createdAt: asset.modifiedDateTime,
       asset: asset,
     );
   }

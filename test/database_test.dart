@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:video_compressor/core/db/database.dart';
+import 'package:video_compressor/core/settings/settings_repository.dart';
 
 void main() {
   late AppDatabase db;
@@ -69,6 +70,15 @@ void main() {
     await db.setBoolSetting('link_sliders', false);
     expect(await db.getIntSetting('preset_p1080'), 7);
     expect(await db.getBoolSetting('link_sliders'), false);
+  });
+
+  test('keep-original setting defaults to overwrite', () async {
+    final settings = SettingsRepository(db);
+    expect(await settings.loadKeepOriginal(), false);
+    await settings.saveKeepOriginal(true);
+    expect(await settings.loadKeepOriginal(), true);
+    await settings.saveKeepOriginal(false);
+    expect(await settings.loadKeepOriginal(), false);
   });
 
   test('trash records', () async {

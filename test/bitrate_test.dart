@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:photo_manager/photo_manager.dart';
 import 'package:video_compressor/core/models/bitrate_bucket.dart';
 import 'package:video_compressor/core/models/video_item.dart';
 import 'package:video_compressor/core/utils/format.dart';
@@ -52,6 +53,26 @@ void main() {
     // 1.25 MB over 10 s -> 1 Mbps.
     expect(item.estimatedBitrate, 1000000);
     expect(formatBitrate(item.estimatedBitrate), '1.00 Mbps');
+  });
+
+  test('library date uses the asset modification date', () async {
+    final created = DateTime(2026, 1, 1).millisecondsSinceEpoch ~/ 1000;
+    final modified =
+        DateTime(2020, 5, 4, 3, 2, 1).millisecondsSinceEpoch ~/ 1000;
+    final asset = AssetEntity(
+      id: 'v1',
+      typeInt: AssetType.video.index,
+      width: 1920,
+      height: 1080,
+      title: 'v.mp4',
+      createDateSecond: created,
+      modifiedDateSecond: modified,
+    );
+
+    final item = await VideoItem.fromAsset(asset);
+
+    expect(item.createdAt!.millisecondsSinceEpoch ~/ 1000, modified);
+    expect(item.createdAt!.millisecondsSinceEpoch ~/ 1000, isNot(created));
   });
 
   test('duration and size formatting', () {

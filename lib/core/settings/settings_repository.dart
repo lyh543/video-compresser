@@ -7,6 +7,10 @@ class SettingsRepository {
 
   final AppDatabase _db;
 
+  /// Whether the converted video is saved next to the source instead of
+  /// replacing it. Defaults to false, i.e. overwrite the original video.
+  static const String keepOriginalKey = 'keep_original';
+
   Future<Map<BitrateBucket, int>> loadPresets() async {
     final result = <BitrateBucket, int>{};
     for (final bucket in kBuckets) {
@@ -26,5 +30,13 @@ class SettingsRepository {
 
   Future<void> saveLinkSliders(bool value) {
     return _db.setBoolSetting('link_sliders', value);
+  }
+
+  Future<bool> loadKeepOriginal() async {
+    return await _db.getBoolSetting(keepOriginalKey) ?? false;
+  }
+
+  Future<void> saveKeepOriginal(bool value) {
+    return _db.setBoolSetting(keepOriginalKey, value);
   }
 }

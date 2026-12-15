@@ -15,8 +15,6 @@ build/
 # FVM cache (the config .fvmrc is committed)
 .fvm/
 
-# Local Flutter/Android SDK, Gradle and pub caches — never commit (multi-GB)
-.tooling/
 
 # Android build output / local machine config
 android/.gradle/

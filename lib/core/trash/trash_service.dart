@@ -158,7 +158,11 @@ class TrashService {
     try {
       await from.rename(to.path);
     } on FileSystemException {
+      final modified = await from.lastModified();
       await from.copy(to.path);
+      try {
+        await to.setLastModified(modified);
+      } catch (_) {}
       await from.delete();
     }
   }

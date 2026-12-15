@@ -1,12 +1,16 @@
 # 在 PC 上部署与调试
 
-本项目的 Flutter / Android SDK / JDK 都放在工作区 `.tooling/` 下，避免污染系统环境。
+本项目使用本机环境中的工具链：
+
+- Flutter 3.50.3：`~/.local/lib/fvm/versions/3.50.3`（FVM / `.fvm/flutter_sdk`）
+- Android SDK：`~/.local/lib/Android/Sdk`
+- JDK 21：`/usr/lib/jvm/java-21-openjdk`
+- Pub / Gradle 缓存：`~/.pub-cache` / `~/.gradle`
 
 ## 1. 准备
 
 ```bash
 cd /home/liu/git/github/video-compressor
-source .tooling/env.sh      # JAVA_HOME / ANDROID_HOME / PATH / GRADLE_USER_HOME
 adb devices                 # 应能看到设备（USB 或无线调试）
 ```
 

@@ -10,6 +10,7 @@ import '../db/database.dart';
 import '../models/video_item.dart';
 import '../models/video_meta.dart';
 import '../platform/native_bridge.dart';
+import '../settings/settings_repository.dart';
 import '../utils/format.dart';
 import 'encoder.dart';
 
@@ -356,6 +357,13 @@ class QueueEngine {
       throw const FileSystemException('转码输出为空');
     }
 
+    final keepOriginal =
+        await db.getBoolSetting(SettingsRepository.keepOriginalKey) ?? false;
+    if (keepOriginal) {
+      await _commitKeepingOriginal(task, tmpPath);
+      return;
+    }
+
     final source = File(task.sourcePath);
     final trashDir = await _trashDirectory();
     final trashPath = p.join(
@@ -363,8 +371,12 @@ class QueueEngine {
       '${task.id}_${p.basename(task.sourcePath)}',
     );
     final trash = File(trashPath);
+    DateTime? sourceModified;
+    try {
+      if (await source.exists()) sourceModified = await source.lastModified();
+    } catch (_) {}
 
-    await db.markCommitting(task.id);
+    await db.markCommitting(task.id, outputPath: task.sourcePath);
 
     try {
       if (await source.exists()) {
@@ -373,6 +385,11 @@ class QueueEngine {
       }
       if (!await source.exists()) {
         await _moveFile(temp, source);
+        if (sourceModified != null) {
+          try {
+            await source.setLastModified(sourceModified);
+          } catch (_) {}
+        }
       } else {
         throw const FileSystemException('无法写入原视频位置');
       }
@@ -410,8 +427,48 @@ class QueueEngine {
     await bridge.refreshMedia(task.sourcePath);
   }
 
+  Future<void> _commitKeepingOriginal(
+    ConversionTask task,
+    String tmpPath,
+  ) async {
+    final outputPath = await _uniqueOutputPath(task.sourcePath, '_h265');
+    final output = File(outputPath);
+    DateTime? sourceModified;
+    try {
+      final source = File(task.sourcePath);
+      if (await source.exists()) sourceModified = await source.lastModified();
+    } catch (_) {}
+    await db.markCommitting(task.id, outputPath: outputPath);
+
+    try {
+      await _moveFile(File(tmpPath), output);
+      if (sourceModified != null) {
+        try {
+          await output.setLastModified(sourceModified);
+        } catch (_) {}
+      }
+      if (!await output.exists() || await output.length() == 0) {
+        throw const FileSystemException('转码文件写入后为空');
+      }
+    } catch (error) {
+      if (!await output.exists() || await output.length() == 0) {
+        await _deleteIfExists(tmpPath);
+        await db.markFailed(task.id, '写入转换结果失败：$error', DateTime.now());
+        return;
+      }
+    }
+
+    await db.markCompleted(task.id, DateTime.now());
+    await bridge.refreshMedia(outputPath);
+  }
+
   Future<void> _recoverCommit(ConversionTask task) async {
     final source = File(task.sourcePath);
+    final outputPath = task.outputPath;
+    if (outputPath != null && outputPath != task.sourcePath) {
+      await _recoverKeepOriginalCommit(task, outputPath);
+      return;
+    }
     final trashDir = await _trashDirectory();
     final trashPath = p.join(
       trashDir.path,
@@ -438,6 +495,12 @@ class QueueEngine {
       return;
     }
 
+    if (await trash.exists() && await source.exists()) {
+      try {
+        await source.setLastModified(await trash.lastModified());
+      } catch (_) {}
+    }
+
     final thumbPath = await _createThumbnail(task, trashPath);
     await db.insertTrashItem(
       TrashItemsCompanion.insert(
@@ -456,6 +519,43 @@ class QueueEngine {
     await bridge.refreshMedia(task.sourcePath);
   }
 
+  Future<void> _recoverKeepOriginalCommit(
+    ConversionTask task,
+    String outputPath,
+  ) async {
+    final output = File(outputPath);
+    final temp = task.tempPath == null ? null : File(task.tempPath!);
+    final tempExists = temp != null && await temp.exists();
+
+    try {
+      if (!await output.exists() || await output.length() == 0) {
+        if (!tempExists) {
+          await db.markFailed(task.id, '转换被中断，未能完成写入', DateTime.now());
+          return;
+        }
+        await _moveFile(temp, output);
+      }
+      if (!await output.exists() || await output.length() == 0) {
+        await db.markFailed(task.id, '转换被中断，未能完成写入', DateTime.now());
+        return;
+      }
+    } catch (error) {
+      await db.markFailed(task.id, '恢复转换结果失败：$error', DateTime.now());
+      return;
+    }
+
+    try {
+      final source = File(task.sourcePath);
+      if (await source.exists()) {
+        await output.setLastModified(await source.lastModified());
+      }
+    } catch (_) {}
+
+    await _deleteIfExists(task.tempPath);
+    await db.markCompleted(task.id, DateTime.now());
+    await bridge.refreshMedia(outputPath);
+  }
+
   Future<String?> _createThumbnail(
     ConversionTask task,
     String videoPath,
@@ -470,12 +570,29 @@ class QueueEngine {
 
   // ---------------------------------------------------------------- helpers
 
+  Future<String> _uniqueOutputPath(String sourcePath, String suffix) async {
+    final dir = p.dirname(sourcePath);
+    final ext = p.extension(sourcePath);
+    final stem = p.basenameWithoutExtension(sourcePath);
+    var candidate = p.join(dir, '$stem$suffix$ext');
+    var counter = 2;
+    while (await File(candidate).exists()) {
+      candidate = p.join(dir, '$stem$suffix($counter)$ext');
+      counter++;
+    }
+    return candidate;
+  }
+
   Future<void> _moveFile(File from, File to) async {
     await to.parent.create(recursive: true);
     try {
       await from.rename(to.path);
     } on FileSystemException {
+      final modified = await from.lastModified();
       await from.copy(to.path);
+      try {
+        await to.setLastModified(modified);
+      } catch (_) {}
       await from.delete();
     }
   }

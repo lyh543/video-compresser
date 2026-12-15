@@ -48,6 +48,7 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
   final List<_Entry> _entries = [];
   Map<BitrateBucket, int> _presets = Map.of(kDefaultPresets);
   double _batchT = 0.5;
+  BitrateBucket _batchBucket = BitrateBucket.p1080;
 
   @override
   void initState() {
@@ -104,7 +105,8 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
           ..addAll(entries);
         _loading = false;
         if (entries.isNotEmpty) {
-          _batchT = entries.first.bucket.normalize(entries.first.targetMbps);
+          _batchBucket = entries.first.bucket;
+          _batchT = _batchBucket.normalize(entries.first.targetMbps);
         }
       });
     } catch (error) {
@@ -379,17 +381,19 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
               child: Row(
                 children: [
-                  Text('整体清晰度', style: textTheme.titleSmall),
+                  Text('整体目标码率', style: textTheme.titleSmall),
                   const SizedBox(width: 8),
                   Text(
-                    '${(_batchT * 100).round()}%',
+                    '${_batchBucket.denormalize(_batchT)} Mbps',
                     style: textTheme.bodyMedium?.copyWith(
                       color: scheme.primary,
                     ),
                   ),
                   const Spacer(),
                   Text(
-                    '按分辨率比例',
+                    _entries.map((e) => e.bucket).toSet().length > 1
+                        ? '${_batchBucket.label} 基准 · 按分辨率比例'
+                        : '按分辨率比例',
                     style: textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -398,8 +402,14 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
               ),
             ),
             Slider(
-              value: _batchT,
-              onChanged: _entries.isEmpty ? null : _applyBatch,
+              value: _batchBucket.denormalize(_batchT).toDouble(),
+              min: _batchBucket.minMbps.toDouble(),
+              max: _batchBucket.maxMbps.toDouble(),
+              divisions: _batchBucket.divisions,
+              label: '${_batchBucket.denormalize(_batchT)} Mbps',
+              onChanged: _entries.isEmpty
+                  ? null
+                  : (v) => _applyBatch(_batchBucket.normalize(v.round())),
             ),
             const Divider(height: 1),
             Expanded(

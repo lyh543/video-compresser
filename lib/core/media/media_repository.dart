@@ -39,7 +39,7 @@ class MediaRepository {
       type: RequestType.video,
       onlyAll: true,
       filterOption: FilterOptionGroup(
-        orders: [OrderOption(type: OrderOptionType.createDate, asc: false)],
+        orders: [OrderOption(type: OrderOptionType.updateDate, asc: false)],
       ),
     );
     if (paths.isEmpty) return null;

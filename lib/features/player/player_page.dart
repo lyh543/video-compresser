@@ -16,6 +16,8 @@ class PlayerPage extends StatefulWidget {
 class _PlayerPageState extends State<PlayerPage> {
   VideoPlayerController? _controller;
   String? _error;
+  Duration? _dragPosition;
+  bool _resumeAfterScrub = false;
 
   @override
   void initState() {
@@ -39,6 +41,33 @@ class _PlayerPageState extends State<PlayerPage> {
   void dispose() {
     _controller?.dispose();
     super.dispose();
+  }
+
+  void _onScrubStart(VideoPlayerController controller, VideoPlayerValue value) {
+    _resumeAfterScrub = value.isPlaying;
+    if (value.isPlaying) controller.pause();
+    setState(() => _dragPosition = value.position);
+  }
+
+  void _onScrubChanged(double milliseconds) {
+    setState(
+      () => _dragPosition = Duration(milliseconds: milliseconds.round()),
+    );
+  }
+
+  Future<void> _onScrubEnd(
+    VideoPlayerController controller,
+    double milliseconds,
+  ) async {
+    final target = Duration(milliseconds: milliseconds.round());
+    setState(() => _dragPosition = target);
+    try {
+      await controller.seekTo(target);
+      if (_resumeAfterScrub) await controller.play();
+    } catch (_) {
+      // Seeks can fail for clips whose index is still being built.
+    }
+    if (mounted) setState(() => _dragPosition = null);
   }
 
   @override
@@ -77,17 +106,43 @@ class _PlayerPageState extends State<PlayerPage> {
                 ValueListenableBuilder<VideoPlayerValue>(
                   valueListenable: controller,
                   builder: (context, value, child) {
+                    final duration = value.duration;
+                    final position = _dragPosition ?? value.position;
+                    final durationMs = duration.inMilliseconds;
+                    final canScrub = value.isInitialized && durationMs > 0;
+                    final sliderMax = canScrub ? durationMs.toDouble() : 1.0;
+                    final sliderValue = position.inMilliseconds
+                        .clamp(0, sliderMax.toInt())
+                        .toDouble();
                     return Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
                       child: Column(
                         children: [
-                          VideoProgressIndicator(
-                            controller,
-                            allowScrubbing: true,
-                            colors: const VideoProgressColors(
-                              playedColor: Colors.white,
-                              bufferedColor: Colors.white38,
-                              backgroundColor: Colors.white24,
+                          SliderTheme(
+                            data: SliderTheme.of(context).copyWith(
+                              trackHeight: 4,
+                              thumbShape: const RoundSliderThumbShape(
+                                enabledThumbRadius: 7,
+                              ),
+                              overlayShape: const RoundSliderOverlayShape(
+                                overlayRadius: 22,
+                              ),
+                              activeTrackColor: Colors.white,
+                              inactiveTrackColor: Colors.white24,
+                              thumbColor: Colors.white,
+                              overlayColor: Colors.white24,
+                            ),
+                            child: Slider(
+                              value: sliderValue,
+                              min: 0,
+                              max: sliderMax,
+                              onChangeStart: canScrub
+                                  ? (v) => _onScrubStart(controller, value)
+                                  : null,
+                              onChanged: canScrub ? _onScrubChanged : null,
+                              onChangeEnd: canScrub
+                                  ? (v) => _onScrubEnd(controller, v)
+                                  : null,
                             ),
                           ),
                           Row(
@@ -108,7 +163,7 @@ class _PlayerPageState extends State<PlayerPage> {
                                 ),
                               ),
                               Text(
-                                '${_time(value.position)} / ${_time(value.duration)}',
+                                '${_time(position)} / ${_time(duration)}',
                                 style: const TextStyle(color: Colors.white70),
                               ),
                             ],

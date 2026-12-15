@@ -9,6 +9,7 @@ import 'package:video_compressor/core/db/database.dart';
 import 'package:video_compressor/core/models/video_item.dart';
 import 'package:video_compressor/core/models/video_meta.dart';
 import 'package:video_compressor/core/queue/queue_engine.dart';
+import 'package:video_compressor/core/settings/settings_repository.dart';
 import 'package:video_compressor/core/trash/trash_service.dart';
 
 import '../support/fake_bridge.dart';
@@ -303,6 +304,106 @@ void main() {
     expect(File(trash).readAsBytesSync(), [1, 1, 1]);
     expect((await db.allTrashItems()).single.id, id);
     expect(bridge.refreshed, contains(source));
+  });
+
+  test('overwrite conversion preserves the source modification time', () async {
+    final request = await makeRequest('date-overwrite');
+    final oldDate = DateTime(2020, 1, 2, 3, 4, 5);
+    await File(request.video.path).setLastModified(oldDate);
+    await engine.enqueue([request]);
+    await engine.waitForIdle();
+
+    final converted = File(request.video.path);
+    expect(converted.readAsBytesSync(), [9, 9, 9, 9]);
+    expect(
+      converted.lastModifiedSync().millisecondsSinceEpoch ~/ 1000,
+      oldDate.millisecondsSinceEpoch ~/ 1000,
+    );
+  });
+
+  test('keep-original output keeps the source modification time', () async {
+    await db.setBoolSetting(SettingsRepository.keepOriginalKey, true);
+    final request = await makeRequest('date-keep');
+    final oldDate = DateTime(2019, 6, 7, 8, 9, 10);
+    await File(request.video.path).setLastModified(oldDate);
+    await engine.enqueue([request]);
+    await engine.waitForIdle();
+
+    final output = File(p.join(dir.path, 'date-keep_h265.mp4'));
+    expect(output.readAsBytesSync(), [9, 9, 9, 9]);
+    expect(
+      output.lastModifiedSync().millisecondsSinceEpoch ~/ 1000,
+      oldDate.millisecondsSinceEpoch ~/ 1000,
+    );
+  });
+
+  test('keep-original mode writes a new file and keeps the source', () async {
+    await db.setBoolSetting(SettingsRepository.keepOriginalKey, true);
+    final request = await makeRequest('keep');
+    await engine.enqueue([request]);
+    await engine.waitForIdle();
+
+    final task = (await db.select(db.conversionTasks).get()).single;
+    final outputPath = p.join(dir.path, 'keep_h265.mp4');
+    expect(task.status, TaskStatus.completed);
+    expect(task.outputPath, outputPath);
+    expect(File(request.video.path).readAsBytesSync(), [1, 1, 1]);
+    expect(File(outputPath).readAsBytesSync(), [9, 9, 9, 9]);
+    expect(await db.allTrashItems(), isEmpty);
+    expect(bridge.refreshed, contains(outputPath));
+  });
+
+  test('keep-original mode avoids overwriting an existing output', () async {
+    await db.setBoolSetting(SettingsRepository.keepOriginalKey, true);
+    final existing = File(p.join(dir.path, 'keep_h265.mp4'));
+    await existing.writeAsBytes([5, 5, 5]);
+    final request = await makeRequest('keep');
+    await engine.enqueue([request]);
+    await engine.waitForIdle();
+
+    expect(existing.readAsBytesSync(), [5, 5, 5]);
+    expect(File(p.join(dir.path, 'keep_h265(2).mp4')).readAsBytesSync(), [
+      9,
+      9,
+      9,
+      9,
+    ]);
+    expect(File(request.video.path).readAsBytesSync(), [1, 1, 1]);
+  });
+
+  test('recovers a keep-original task interrupted during commit', () async {
+    const id = 'task-recover-keep';
+    final source = p.join(dir.path, 'keep-recover.mp4');
+    final output = p.join(dir.path, 'keep-recover_h265.mp4');
+    final temp = p.join(dir.path, 'keep-recover-temp.mp4');
+    await File(source).writeAsBytes([1, 1, 1]);
+    await File(temp).writeAsBytes([9, 9, 9]);
+
+    await db.insertTask(
+      ConversionTasksCompanion.insert(
+        id: id,
+        sourcePath: source,
+        displayName: 'keep-recover.mp4',
+        durationMs: 10000,
+        sizeBytes: 3,
+        width: 1920,
+        height: 1080,
+        targetBitrate: 3000000,
+        status: TaskStatus.committing,
+        tempPath: Value(temp),
+        outputPath: Value(output),
+        sortIndex: 1,
+        createdAt: DateTime(2026, 1, 1),
+      ),
+    );
+
+    await engine.init();
+    final task = await db.taskById(id);
+    expect(task!.status, TaskStatus.completed);
+    expect(File(source).readAsBytesSync(), [1, 1, 1]);
+    expect(File(output).readAsBytesSync(), [9, 9, 9]);
+    expect(await db.allTrashItems(), isEmpty);
+    expect(bridge.refreshed, contains(output));
   });
 
   test('converted video can be restored from the trash', () async {

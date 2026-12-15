@@ -17,7 +17,6 @@ flutter test
 前置：`adb devices` 能看到设备；已安装 debug APK。
 
 ```bash
-source .tooling/env.sh
 adb install -r build/app/outputs/flutter-apk/app-debug.apk
 adb shell am start -n com.videocompressor.video_compressor/.MainActivity
 adb logcat -s flutter:V AndroidRuntime:E ConversionService:V
