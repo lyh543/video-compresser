@@ -2,10 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
-import 'package:ffmpeg_kit_flutter_new_min/ffmpeg_kit.dart';
-import 'package:ffmpeg_kit_flutter_new_min/ffmpeg_session.dart';
-import 'package:ffmpeg_kit_flutter_new_min/return_code.dart';
-import 'package:ffmpeg_kit_flutter_new_min/statistics.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
@@ -15,6 +11,7 @@ import '../models/video_item.dart';
 import '../models/video_meta.dart';
 import '../platform/native_bridge.dart';
 import '../utils/format.dart';
+import 'encoder.dart';
 
 /// One video selected for conversion.
 class EnqueueRequest {
@@ -31,20 +28,40 @@ class EnqueueRequest {
   final int targetBitrate;
 }
 
+/// Filesystem folders used by the queue. Injected in tests.
+class QueueDirectories {
+  const QueueDirectories({
+    required this.tmp,
+    required this.trash,
+    required this.thumbs,
+  });
+
+  final Directory tmp;
+  final Directory trash;
+  final Directory thumbs;
+}
+
 /// Runs the conversion queue sequentially and persists every state change.
 ///
 /// FFmpeg cannot resume a partially encoded file, so an interrupted task is
 /// restarted from the beginning after the app process is recreated.
 class QueueEngine {
-  QueueEngine({required this.db, required this.bridge});
+  QueueEngine({
+    required this.db,
+    required this.bridge,
+    EncoderGateway? encoder,
+    QueueDirectories? directories,
+  }) : _encoder = encoder ?? FfmpegEncoder(),
+       _providedDirectories = directories;
 
   final AppDatabase db;
   final NativeBridge bridge;
+  final EncoderGateway _encoder;
+  final QueueDirectories? _providedDirectories;
   final Uuid _uuid = const Uuid();
 
   bool _busy = false;
   String? _currentTaskId;
-  int? _sessionId;
   bool _cancelRequested = false;
 
   Directory? _tmpDir;
@@ -62,28 +79,23 @@ class QueueEngine {
   Future<void> init() async {
     await _ensureDirectories();
     await _recoverInterruptedTasks();
-    await _probeHwAccel();
-  }
-
-  /// `-hwaccel mediacodec` is only supported by some FFmpeg builds. Probe once
-  /// and fall back to the explicit MediaCodec decoder wrappers otherwise.
-  Future<void> _probeHwAccel() async {
-    try {
-      final session = await FFmpegKit.execute('-hide_banner -hwaccels');
-      final output = await session.getOutput() ?? '';
-      _useHwAccel = output.toLowerCase().contains('mediacodec');
-    } catch (_) {
-      _useHwAccel = false;
-    }
+    _useHwAccel = await _encoder.probeZeroCopy();
   }
 
   Future<void> _ensureDirectories() async {
-    final external = await getExternalStorageDirectory();
-    final base = external ?? await getApplicationDocumentsDirectory();
-    _tmpDir = Directory(p.join(base.path, 'conversion_tmp'));
-    _trashDir = Directory(p.join(base.path, 'trash'));
-    final support = await getApplicationSupportDirectory();
-    _thumbDir = Directory(p.join(support.path, 'trash_thumbs'));
+    final provided = _providedDirectories;
+    if (provided != null) {
+      _tmpDir = provided.tmp;
+      _trashDir = provided.trash;
+      _thumbDir = provided.thumbs;
+    } else {
+      final external = await getExternalStorageDirectory();
+      final base = external ?? await getApplicationDocumentsDirectory();
+      _tmpDir = Directory(p.join(base.path, 'conversion_tmp'));
+      _trashDir = Directory(p.join(base.path, 'trash'));
+      final support = await getApplicationSupportDirectory();
+      _thumbDir = Directory(p.join(support.path, 'trash_thumbs'));
+    }
     for (final dir in [_tmpDir!, _trashDir!, _thumbDir!]) {
       if (!await dir.exists()) await dir.create(recursive: true);
     }
@@ -184,7 +196,6 @@ class QueueEngine {
       }
     } finally {
       _currentTaskId = null;
-      _sessionId = null;
       await bridge.stopConversionService();
       _busy = false;
     }
@@ -193,15 +204,24 @@ class QueueEngine {
     }
   }
 
+  /// Waits until the queue is empty, for tests and shutdown paths.
+  Future<void> waitForIdle({
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
+    final deadline = DateTime.now().add(timeout);
+    while (DateTime.now().isBefore(deadline)) {
+      if (!_busy && await db.nextQueuedTask() == null) return;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    throw TimeoutException('Queue did not become idle within $timeout');
+  }
+
   Future<void> cancelTask(String id) async {
     final task = await db.taskById(id);
     if (task == null) return;
     if (task.status == TaskStatus.running) {
       _cancelRequested = true;
-      final sessionId = _sessionId;
-      if (sessionId != null) {
-        await FFmpegKit.cancel(sessionId);
-      }
+      await _encoder.cancel();
       return;
     }
     if (task.status == TaskStatus.queued) {
@@ -221,7 +241,6 @@ class QueueEngine {
   Future<void> _runTask(ConversionTask task) async {
     _currentTaskId = task.id;
     _cancelRequested = false;
-    _sessionId = null;
     _lastDbWrite = DateTime.fromMillisecondsSinceEpoch(0);
     _lastNotification = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -244,7 +263,7 @@ class QueueEngine {
 
     try {
       var zeroCopy = _useHwAccel;
-      var result = await _executeFfmpeg(task, tmpPath, zeroCopy: zeroCopy);
+      var result = await _executeEncoder(task, tmpPath, zeroCopy: zeroCopy);
 
       // A few devices reject the zero-copy pipeline at runtime even when the
       // hwaccel is advertised. Retry with the explicit MediaCodec decoder.
@@ -257,7 +276,7 @@ class QueueEngine {
           progress: 0,
         );
         zeroCopy = false;
-        result = await _executeFfmpeg(task, tmpPath, zeroCopy: false);
+        result = await _executeEncoder(task, tmpPath, zeroCopy: false);
       }
 
       if (result.canceled) {
@@ -280,129 +299,37 @@ class QueueEngine {
       await _deleteIfExists(tmpPath);
       await db.markFailed(task.id, '转换失败：$error', DateTime.now());
     } finally {
-      _sessionId = null;
       _currentTaskId = null;
       _cancelRequested = false;
     }
   }
 
-  Future<_RunResult> _executeFfmpeg(
-    ConversionTask task,
-    String tmpPath, {
-    required bool zeroCopy,
-  }) async {
-    final arguments = _buildArguments(task, tmpPath, zeroCopy: zeroCopy);
-    final logs = <String>[];
-    final completer = Completer<FFmpegSession>();
-
-    final session = await FFmpegKit.executeWithArgumentsAsync(
-      arguments,
-      (session) {
-        if (!completer.isCompleted) completer.complete(session);
-      },
-      (log) {
-        final message = log.getMessage().trim();
-        if (message.isNotEmpty) {
-          logs.add(message);
-          if (logs.length > 60) logs.removeAt(0);
-        }
-      },
-      (statistics) => _onStatistics(task, statistics),
-    );
-
-    _sessionId = session.getSessionId();
-    if (_cancelRequested && _sessionId != null) {
-      await FFmpegKit.cancel(_sessionId);
-    }
-
-    final finished = await completer.future;
-    _sessionId = null;
-    final returnCode = await finished.getReturnCode();
-    final output = await finished.getOutput();
-
-    var outputSize = 0;
-    try {
-      outputSize = await File(tmpPath).length();
-    } catch (_) {
-      outputSize = 0;
-    }
-
-    return _RunResult(
-      success: ReturnCode.isSuccess(returnCode) && outputSize > 0,
-      canceled: _cancelRequested,
-      returnCode: returnCode?.getValue(),
-      output: output,
-      logs: logs,
-    );
-  }
-
-  List<String> _buildArguments(
+  Future<EncoderResult> _executeEncoder(
     ConversionTask task,
     String tmpPath, {
     required bool zeroCopy,
   }) {
-    final decoder = zeroCopy ? null : _decoderFor(task.sourceCodec);
-    return <String>[
-      '-hide_banner',
-      '-y',
-      if (zeroCopy) ...[
-        '-hwaccel',
-        'mediacodec',
-        '-hwaccel_output_format',
-        'mediacodec',
-        '-noautorotate',
-      ],
-      if (!zeroCopy && decoder != null) ...['-c:v', decoder],
-      '-i',
-      task.sourcePath,
-      '-map',
-      '0:v:0',
-      '-map',
-      '0:a?',
-      '-map_metadata',
-      '0',
-      '-c:v',
-      'hevc_mediacodec',
-      '-b:v',
-      '${task.targetBitrate}',
-      '-bitrate_mode',
-      'cbr',
-      '-g',
-      '60',
-      '-c:a',
-      'aac',
-      '-b:a',
-      '128k',
-      '-sn',
-      '-dn',
-      '-movflags',
-      '+faststart',
-      '-tag:v',
-      'hvc1',
-      tmpPath,
-    ];
+    return _encoder.encode(
+      EncodeRequest(
+        task: task,
+        tmpPath: tmpPath,
+        zeroCopy: zeroCopy,
+        onStatistics: (timeMs, speed) => _onStatistics(task, timeMs, speed),
+        onLog: (_) {},
+        isCancelled: () => _cancelRequested,
+      ),
+    );
   }
 
-  String? _decoderFor(String? codec) {
-    return switch (codec) {
-      'video/avc' || 'video/h264' => 'h264_mediacodec',
-      'video/hevc' || 'video/h265' => 'hevc_mediacodec',
-      'video/av01' => 'av1_mediacodec',
-      'video/x-vnd.on2.vp9' => 'vp9_mediacodec',
-      'video/mp4v-es' => 'mpeg4_mediacodec',
-      _ => null,
-    };
-  }
-
-  void _onStatistics(ConversionTask task, Statistics statistics) {
+  void _onStatistics(ConversionTask task, int timeMs, double speed) {
     final duration = task.durationMs;
     if (duration <= 0) return;
-    final progress = (statistics.getTime() / duration).clamp(0.0, 0.985);
+    final progress = (timeMs / duration).clamp(0.0, 0.985);
     final now = DateTime.now();
 
     if (now.difference(_lastDbWrite).inMilliseconds >= 700) {
       _lastDbWrite = now;
-      unawaited(db.updateProgress(task.id, progress, statistics.getSpeed()));
+      unawaited(db.updateProgress(task.id, progress, speed));
     }
 
     if (now.difference(_lastNotification).inMilliseconds >= 1000) {
@@ -574,20 +501,4 @@ class QueueEngine {
     final tail = lines.length > 8 ? lines.sublist(lines.length - 8) : lines;
     return 'FFmpeg 退出码 $code\n${tail.join('\n')}'.trim();
   }
-}
-
-class _RunResult {
-  const _RunResult({
-    required this.success,
-    required this.canceled,
-    required this.returnCode,
-    required this.output,
-    required this.logs,
-  });
-
-  final bool success;
-  final bool canceled;
-  final int? returnCode;
-  final String? output;
-  final List<String> logs;
 }

@@ -1,5 +1,3 @@
-import 'package:flutter_localizations/flutter_localizations.dart'
-    hide GlobalMaterialLocalizations;
 import 'package:material_ui/material_ui.dart';
 
 import '../features/home/home_shell.dart';
@@ -18,10 +16,7 @@ class VideoCompressorApp extends StatelessWidget {
       themeMode: ThemeMode.system,
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [Locale('zh', 'CN'), Locale('en', 'US')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: const HomeShell(),
     );
   }

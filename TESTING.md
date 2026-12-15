@@ -1,3 +1,17 @@
+# 测试与真机验收
+
+## 自动化测试（无需 GPU/设备）
+
+```bash
+flutter test
+```
+
+- 引擎用 `EncoderGateway` 抽象，测试注入 `FakeEncoder`（`test/support/fake_encoder.dart`），真实 FFmpeg/MediaCodec 不参与；
+- 队列用临时目录与内存 SQLite，不调用 path_provider；
+- 主流程 e2e：`test/e2e/conversion_flow_test.dart`（9 个用例）；
+- UI e2e：`test/e2e/ui_conversion_flow_test.dart`（假权限/媒体/队列引擎）；
+- 设备 AI 编译器/GPU 路径通过 `integration_test/restore_flow_test.dart` 在真机验证。
+
 # 真机验收清单
 
 前置：`adb devices` 能看到设备；已安装 debug APK。

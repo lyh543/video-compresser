@@ -57,6 +57,17 @@ Release APK 使用固定 keystore 签名。CI 从仓库 Secrets 还原签名材�
 
 本地构建可自行创建 `android/key.properties` 并指向本地 keystore；文件缺失时回退到 debug 签名，仅用于开发调试。**keystore 和密码请另行备份，丢失后无法覆盖升级已安装的应用。**
 
+## 测试
+
+```bash
+flutter test
+```
+
+- 单元测试：码率比例/格式、队列数据库、回收站还原、转换预检、FFmpeg 参数构建、CPU/GPU 曲线。
+- 主流程 e2e（无 GPU）：`test/e2e/conversion_flow_test.dart` 用假编码器 + 临时目录驱动真实队列引擎，覆盖成功转换、进度、失败、零拷贝回退、取消、置顶、杀进程恢复、提交中断恢复、还原。
+- UI e2e：`test/e2e/ui_conversion_flow_test.dart` 使用假的权限/媒体/队列引擎，覆盖 列表 → 多选 → 转换配置 → 入队 → 状态页。
+- 硬件转码仍通过真机 `integration_test` 验证；测试不需要 GPU。
+
 ## 技术说明
 
 - 转码只改变码率，**不改变分辨率**，以保证 FFmpeg 全程使用 MediaCodec surface，避免 CPU 缩放。

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../core/models/bitrate_bucket.dart';
+import '../../core/models/convert_plan.dart';
 import '../../core/models/video_item.dart';
 import '../../core/models/video_meta.dart';
 import '../../core/queue/queue_engine.dart';
@@ -78,25 +79,23 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
         if (mounted) setState(() {});
       }
 
-      final entries = <_Entry>[];
-      for (var i = 0; i < widget.videos.length; i++) {
-        final video = widget.videos[i];
-        final meta = metas[i];
-        final pixels = meta.pixels > 0 ? meta.pixels : video.pixels;
-        final bucket = BitrateBucket.forPixels(pixels);
-        final target = _presets[bucket] ?? bucket.defaultMbps;
-        final reason = _reasonFor(video, meta, target);
-        entries.add(
-          _Entry(
-            video: video,
-            meta: meta,
-            bucket: bucket,
-            targetMbps: target,
-            selected: reason == null,
-            skipReason: reason,
-          ),
-        );
-      }
+      final candidates = buildConversionCandidates(
+        videos: widget.videos,
+        metas: metas,
+        presets: _presets,
+      );
+      final entries = candidates
+          .map(
+            (candidate) => _Entry(
+              video: candidate.video,
+              meta: candidate.meta,
+              bucket: candidate.bucket,
+              targetMbps: candidate.targetMbps,
+              selected: candidate.selected,
+              skipReason: candidate.skipReason,
+            ),
+          )
+          .toList();
 
       if (!mounted) return;
       setState(() {
@@ -118,20 +117,6 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
     }
   }
 
-  String? _reasonFor(VideoItem video, VideoMeta meta, int targetMbps) {
-    if (video.path.isEmpty) return '无法读取文件路径';
-    final targetBps = targetMbps * 1000000;
-    if (meta.hdr) return 'HDR 视频暂不支持硬件转码';
-    final bitrate = meta.bitrate;
-    if (meta.isHevc && bitrate != null && bitrate <= targetBps * 1.1) {
-      return '已是 H.265 且码率不高于目标';
-    }
-    if (bitrate != null && bitrate <= targetBps * 0.95) {
-      return '源码率低于目标码率';
-    }
-    return null;
-  }
-
   void _toggle(_Entry entry) {
     setState(() => entry.selected = !entry.selected);
   }
@@ -141,10 +126,10 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
       _batchT = t;
       for (final entry in _entries) {
         entry.targetMbps = entry.bucket.denormalize(t);
-        entry.skipReason = _reasonFor(
-          entry.video,
-          entry.meta,
-          entry.targetMbps,
+        entry.skipReason = conversionSkipReason(
+          path: entry.video.path,
+          meta: entry.meta,
+          targetMbps: entry.targetMbps,
         );
       }
     });
@@ -212,7 +197,11 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
     if (result == null || !mounted) return;
     setState(() {
       entry.targetMbps = entry.bucket.clampMbps(result);
-      entry.skipReason = _reasonFor(entry.video, entry.meta, entry.targetMbps);
+      entry.skipReason = conversionSkipReason(
+        path: entry.video.path,
+        meta: entry.meta,
+        targetMbps: entry.targetMbps,
+      );
     });
   }
 
