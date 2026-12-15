@@ -35,7 +35,12 @@ class _TrashPageState extends ConsumerState<TrashPage> {
   Future<void> _restore(List<TrashItem> allItems) async {
     final items = allItems.where((e) => _selected.contains(e.id)).toList();
     if (items.isEmpty) return;
-    final mode = await _showRestoreDialog(items.length);
+    // Items deleted from the library have no compressed counterpart, so the
+    // overwrite / keep-both choice only applies to converted originals.
+    final needsMode = items.any((item) => item.convertedPath != null);
+    final mode = needsMode
+        ? await _showRestoreDialog(items.length)
+        : RestoreMode.overwrite;
     if (mode == null || !mounted) return;
 
     final report = await ref.read(trashServiceProvider).restoreAll(items, mode);
@@ -141,7 +146,7 @@ class _TrashPageState extends ConsumerState<TrashPage> {
             return const EmptyState(
               icon: Icons.delete_outline,
               title: '回收站是空的',
-              subtitle: '转换完成后的原视频会出现在这里',
+              subtitle: '删除的视频和转换前的原视频会出现在这里',
             );
           }
           return GridView.builder(

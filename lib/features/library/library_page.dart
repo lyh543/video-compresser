@@ -316,8 +316,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('删除 ${items.length} 个视频？'),
-        content: const Text('视频将从设备中删除，此操作不可撤销。'),
+        title: const Text('将视频移动到回收站？'),
+        content: Text('${items.length} 个视频将移入回收站，之后可以还原。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -325,20 +325,56 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('删除'),
+            child: const Text('移动'),
           ),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
 
-    final ok = await ref
-        .read(mediaRepositoryProvider)
-        .deleteVideos(items.map((e) => e.id).toList());
+    if (!_allFilesGranted) {
+      final granted = await ref
+          .read(appPermissionsProvider)
+          .requestAllFilesAccess();
+      if (!mounted) return;
+      setState(() => _allFilesGranted = granted);
+      if (!granted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('需要「所有文件访问」权限才能移动到回收站')));
+        return;
+      }
+    }
+
+    final report = await ref.read(trashServiceProvider).moveToTrash(items);
     if (!mounted) return;
     _exitSelection();
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(ok ? '已删除' : '部分视频删除失败')));
+    final message = report.failed == 0
+        ? '已移动到回收站'
+        : '已移动 ${report.moved} 个，失败 ${report.failed} 个';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        action: report.hasFailure
+            ? SnackBarAction(
+                label: '详情',
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('移动失败'),
+                    content: Text(report.firstError ?? '未知错误'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('关闭'),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            : null,
+      ),
+    );
     await _reload();
   }
 

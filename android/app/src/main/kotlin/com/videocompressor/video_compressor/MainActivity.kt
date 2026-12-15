@@ -432,11 +432,17 @@ class MainActivity : FlutterActivity() {
 
     private fun refreshMedia(path: String) {
         val file = File(path)
-        if (!file.exists()) return
+        if (!file.exists()) {
+            // The file was moved to the app trash. Its MediaStore row still
+            // points at the old path, so drop that stale row. Deleting is only
+            // safe here because the file is already gone from this path.
+            removeMediaStoreEntry(path)
+            return
+        }
 
-        // IMPORTANT: never call ContentResolver.delete() here. MediaStore
-        // deletion removes the underlying file as well, which used to delete
-        // the freshly written output (and the restored original).
+        // IMPORTANT: when the file exists, never call ContentResolver.delete()
+        // here. MediaStore deletion removes the underlying file as well, which
+        // used to delete the freshly written output (and the restored original).
         val resolver = applicationContext.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DATE_MODIFIED, file.lastModified() / 1000)
@@ -468,5 +474,31 @@ class MainActivity : FlutterActivity() {
             arrayOf("video/mp4"),
             null,
         )
+    }
+
+    private fun removeMediaStoreEntry(path: String) {
+        val resolver = applicationContext.contentResolver
+        val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        try {
+            val cursor = resolver.query(
+                collection,
+                arrayOf(MediaStore.MediaColumns._ID),
+                "${MediaStore.MediaColumns.DATA}=?",
+                arrayOf(path),
+                null,
+            )
+            cursor?.use {
+                while (it.moveToNext()) {
+                    val uri = ContentUris.withAppendedId(collection, it.getLong(0))
+                    try {
+                        resolver.delete(uri, null, null)
+                    } catch (_: Exception) {
+                        // The row may be owned by another app.
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // Best-effort cleanup; photo_manager skips missing paths anyway.
+        }
     }
 }

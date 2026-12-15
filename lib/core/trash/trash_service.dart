@@ -1,8 +1,12 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:uuid/uuid.dart';
 
 import '../db/database.dart';
+import '../models/video_item.dart';
 import '../platform/native_bridge.dart';
 
 enum RestoreMode {
@@ -27,12 +31,139 @@ class RestoreReport {
   bool get hasFailure => failed > 0;
 }
 
+class MoveToTrashReport {
+  const MoveToTrashReport({
+    required this.moved,
+    required this.failed,
+    this.firstError,
+  });
+
+  final int moved;
+  final int failed;
+  final String? firstError;
+
+  bool get hasFailure => failed > 0;
+}
+
 /// Moves original videos out of the app trash and back into the media library.
 class TrashService {
-  TrashService({required this.db, required this.bridge});
+  TrashService({
+    required this.db,
+    required this.bridge,
+    Directory? trashDir,
+    Directory? thumbDir,
+  }) : _providedTrashDir = trashDir,
+       _providedThumbDir = thumbDir;
 
   final AppDatabase db;
   final NativeBridge bridge;
+  final Directory? _providedTrashDir;
+  final Directory? _providedThumbDir;
+  final Uuid _uuid = const Uuid();
+  Directory? _trashDir;
+  Directory? _thumbDir;
+
+  /// Moves videos from the media library into the app trash.
+  Future<MoveToTrashReport> moveToTrash(List<VideoItem> videos) async {
+    var moved = 0;
+    var failed = 0;
+    String? firstError;
+    for (final video in videos) {
+      try {
+        await _moveOneToTrash(video);
+        moved++;
+      } catch (error) {
+        failed++;
+        firstError ??= error.toString();
+      }
+    }
+    return MoveToTrashReport(
+      moved: moved,
+      failed: failed,
+      firstError: firstError,
+    );
+  }
+
+  Future<void> _moveOneToTrash(VideoItem video) async {
+    if (video.path.isEmpty) {
+      throw const FileSystemException('无法读取文件路径');
+    }
+    final source = File(video.path);
+    if (!await source.exists()) {
+      throw const FileSystemException('视频文件不存在');
+    }
+
+    final id = _uuid.v4();
+    final trashDir = await _trashDirectory();
+    final trashPath = p.join(trashDir.path, '${id}_${p.basename(video.path)}');
+    final trash = File(trashPath);
+    await _moveFile(source, trash);
+
+    String? thumbPath;
+    try {
+      final bytes = await bridge.extractThumbnail(trashPath, width: 480);
+      if (bytes != null && bytes.isNotEmpty) {
+        final dir = await _thumbDirectory();
+        final thumb = File(p.join(dir.path, '$id.jpg'));
+        await thumb.writeAsBytes(bytes, flush: true);
+        thumbPath = thumb.path;
+      }
+    } catch (_) {}
+
+    try {
+      await db.insertTrashItem(
+        TrashItemsCompanion.insert(
+          id: id,
+          originalPath: video.path,
+          trashPath: trashPath,
+          thumbPath: Value(thumbPath),
+          displayName: video.title,
+          durationMs: Value(video.durationMs),
+          sizeBytes: Value(video.sizeBytes),
+          createdAt: DateTime.now(),
+        ),
+      );
+    } catch (error) {
+      // Put the file back rather than leaving it orphaned in the trash.
+      try {
+        await _moveFile(trash, source);
+      } catch (_) {}
+      await _deleteIfExists(thumbPath);
+      rethrow;
+    }
+    await bridge.refreshMedia(video.path);
+  }
+
+  Future<Directory> _trashDirectory() async {
+    final resolved = _trashDir;
+    if (resolved != null) return resolved;
+    Directory dir;
+    if (_providedTrashDir != null) {
+      dir = _providedTrashDir;
+    } else {
+      final external = await getExternalStorageDirectory();
+      final base = external ?? await getApplicationDocumentsDirectory();
+      dir = Directory(p.join(base.path, 'trash'));
+    }
+    if (!await dir.exists()) await dir.create(recursive: true);
+    _trashDir = dir;
+    return dir;
+  }
+
+  Future<Directory> _thumbDirectory() async {
+    final resolved = _thumbDir;
+    if (resolved != null) return resolved;
+    Directory dir;
+    if (_providedThumbDir != null) {
+      dir = _providedThumbDir;
+    } else {
+      final support = await getApplicationSupportDirectory();
+      dir = Directory(p.join(support.path, 'trash_thumbs'));
+    }
+    if (!await dir.exists()) await dir.create(recursive: true);
+    _thumbDir = dir;
+    return dir;
+  }
 
   Future<RestoreReport> restoreAll(
     List<TrashItem> items,
@@ -164,6 +295,16 @@ class TrashService {
         await to.setLastModified(modified);
       } catch (_) {}
       await from.delete();
+    }
+  }
+
+  Future<void> _deleteIfExists(String? path) async {
+    if (path == null || path.isEmpty) return;
+    final file = File(path);
+    if (await file.exists()) {
+      try {
+        await file.delete();
+      } catch (_) {}
     }
   }
 }
