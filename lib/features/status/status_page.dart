@@ -46,7 +46,7 @@ class StatusPage extends ConsumerWidget {
                   return EmptyState(
                     icon: Icons.downloading_outlined,
                     title: '暂无转换任务',
-                    subtitle: '在「视频」页长按选择视频，点击「转换」开始',
+                    subtitle: '在「视频」页点选视频后，点击「转换」开始',
                     action: FilledButton(
                       onPressed: () =>
                           ref.read(homeTabProvider.notifier).select(0),
