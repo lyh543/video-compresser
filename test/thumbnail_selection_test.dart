@@ -49,6 +49,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     final before = tester.element(find.byType(VideoThumbnail));
+
+    // Long press no longer selects the video.
+    await tester.longPress(find.text('a.mp4'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('已选 1 个'), findsNothing);
     final thumbStateBefore = tester.state(find.byType(VideoThumbnail));
 
     // Tapping the text area toggles selection.

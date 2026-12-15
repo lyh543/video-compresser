@@ -647,6 +647,8 @@ class _VideoTile extends StatelessWidget {
           : Colors.transparent,
       child: InkWell(
         onTap: onToggle,
+        // A long press must not fall through as a tap and select the video.
+        onLongPress: () {},
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Row(
@@ -658,6 +660,7 @@ class _VideoTile extends StatelessWidget {
                   key: ValueKey('preview-${item.id}'),
                   behavior: HitTestBehavior.opaque,
                   onTap: onPreview,
+                  onLongPress: () {},
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -751,6 +754,7 @@ class _ThumbnailCheckbox extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
+        onLongPress: () {},
         child: Container(
           width: 34,
           height: 34,
