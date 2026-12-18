@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 
-import '../models/cpu_usage.dart';
-import '../models/gpu_usage.dart';
+import '../models/video_codec_support.dart';
 import '../models/video_meta.dart';
 
 /// Thin wrapper around the small native Android bridge.
@@ -91,29 +90,16 @@ class NativeBridge {
     }
   }
 
-  Future<CpuUsage> cpuUsage() async {
+  Future<VideoCodecSupport> videoCodecSupport() async {
     try {
-      final map = await _channel.invokeMapMethod<String, dynamic>('cpuUsage');
-      if (map == null) return const CpuUsage(scope: 'system');
-      return CpuUsage.fromMap(map);
+      final map = await _channel.invokeMapMethod<String, dynamic>(
+        'videoCodecSupport',
+      );
+      if (map == null) return VideoCodecSupport.softwareOnly;
+      return VideoCodecSupport.fromMap(map);
     } catch (_) {
-      return const CpuUsage(scope: 'system');
-    }
-  }
-
-  Future<void> resetCpuUsage() async {
-    try {
-      await _channel.invokeMethod<void>('resetCpuUsage');
-    } catch (_) {}
-  }
-
-  Future<GpuUsage> gpuUsage() async {
-    try {
-      final map = await _channel.invokeMapMethod<String, dynamic>('gpuUsage');
-      if (map == null) return GpuUsage.unsupported;
-      return GpuUsage.fromMap(map);
-    } catch (_) {
-      return GpuUsage.unsupported;
+      // If the native probe fails, prefer the safe software path.
+      return VideoCodecSupport.softwareOnly;
     }
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/db/database.dart';
 import '../core/media/media_repository.dart';
 import '../core/permissions/app_permissions.dart';
+import '../core/models/video_codec_support.dart';
 import '../core/platform/native_bridge.dart';
 import '../core/queue/queue_engine.dart';
 import '../core/settings/settings_repository.dart';
@@ -35,6 +36,11 @@ final trashServiceProvider = Provider<TrashService>(
 
 final appPermissionsProvider = Provider<AppPermissions>(
   (ref) => AppPermissions(bridge: ref.watch(nativeBridgeProvider)),
+);
+
+/// Hardware codec state used by the status-page software-mode warning.
+final videoCodecSupportProvider = FutureProvider<VideoCodecSupport>(
+  (ref) => ref.watch(nativeBridgeProvider).videoCodecSupport(),
 );
 
 final activeTasksProvider = StreamProvider<List<ConversionTask>>(

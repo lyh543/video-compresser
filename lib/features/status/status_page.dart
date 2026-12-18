@@ -5,7 +5,6 @@ import '../../app/providers.dart';
 import '../../core/db/database.dart';
 import '../../core/utils/format.dart';
 import '../../widgets/empty_state.dart';
-import '../../widgets/resource_usage_chart.dart';
 
 class StatusPage extends ConsumerWidget {
   const StatusPage({super.key});
@@ -14,13 +13,14 @@ class StatusPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final activeAsync = ref.watch(activeTasksProvider);
     final historyAsync = ref.watch(historyTasksProvider);
-    final chartActive = ref.watch(homeTabProvider) == 1;
+    final codecSupport = ref.watch(videoCodecSupportProvider).value;
+    final softwareMode = codecSupport != null && !codecSupport.hasHardwareHevc;
 
     return Scaffold(
       appBar: AppBar(title: const Text('状态')),
       body: Column(
         children: [
-          ResourceUsageCard(active: chartActive),
+          if (softwareMode) const _SoftwareCodecWarning(),
           Expanded(
             child: activeAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
@@ -89,6 +89,51 @@ class StatusPage extends ConsumerWidget {
                   ],
                 );
               },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SoftwareCodecWarning extends StatelessWidget {
+  const _SoftwareCodecWarning();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: scheme.tertiaryContainer,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.warning_amber_rounded, color: scheme.onTertiaryContainer),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '正在使用软件编解码',
+                  style: textTheme.titleSmall?.copyWith(
+                    color: scheme.onTertiaryContainer,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '当前设备没有可用的硬件 HEVC 编解码器，转换将由 CPU 完成并输出更兼容的 H.264，速度会更慢。',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: scheme.onTertiaryContainer,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

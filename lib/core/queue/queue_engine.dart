@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../db/database.dart';
+import '../models/video_codec_support.dart';
 import '../models/video_item.dart';
 import '../models/video_meta.dart';
 import '../platform/native_bridge.dart';
@@ -69,6 +70,7 @@ class QueueEngine {
   Directory? _trashDir;
   Directory? _thumbDir;
   bool _useHwAccel = false;
+  VideoCodecSupport _codecSupport = VideoCodecSupport.softwareOnly;
 
   DateTime _lastDbWrite = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _lastNotification = DateTime.fromMillisecondsSinceEpoch(0);
@@ -80,7 +82,9 @@ class QueueEngine {
   Future<void> init() async {
     await _ensureDirectories();
     await _recoverInterruptedTasks();
-    _useHwAccel = await _encoder.probeZeroCopy();
+    _codecSupport = await bridge.videoCodecSupport();
+    _useHwAccel =
+        _codecSupport.hasHardwareHevc && await _encoder.probeZeroCopy();
   }
 
   Future<void> _ensureDirectories() async {
@@ -257,27 +261,40 @@ class QueueEngine {
 
     final total = await db.activeCount();
     await bridge.startConversionService(
-      title: '正在转换 0%',
-      text: '${shortenFileName(task.displayName)} · 队列 $total 个',
+      title: '正在转换 0% · 速度 ${formatSpeed(null)}',
+      text:
+          '${shortenFileName(task.displayName)} · 剩余 ${formatEta(null)} · 队列 $total 个',
       progress: 0,
     );
 
     try {
-      var zeroCopy = _useHwAccel;
-      var result = await _executeEncoder(task, tmpPath, zeroCopy: zeroCopy);
+      final software = !_codecSupport.hasHardwareHevc;
+      var zeroCopy = !software && _useHwAccel;
+      var result = await _executeEncoder(
+        task,
+        tmpPath,
+        zeroCopy: zeroCopy,
+        software: software,
+      );
 
       // A few devices reject the zero-copy pipeline at runtime even when the
       // hwaccel is advertised. Retry with the explicit MediaCodec decoder.
-      if (!result.success && !result.canceled && zeroCopy) {
+      if (!software && !result.success && !result.canceled && zeroCopy) {
         await _deleteIfExists(tmpPath);
         await db.updateProgress(task.id, 0, null);
         await bridge.updateConversionService(
-          title: '正在转换 0%',
-          text: '${shortenFileName(task.displayName)} · 兼容模式',
+          title: '正在转换 0% · 速度 ${formatSpeed(null)}',
+          text:
+              '${shortenFileName(task.displayName)} · 剩余 ${formatEta(null)} · 兼容模式',
           progress: 0,
         );
         zeroCopy = false;
-        result = await _executeEncoder(task, tmpPath, zeroCopy: false);
+        result = await _executeEncoder(
+          task,
+          tmpPath,
+          zeroCopy: false,
+          software: false,
+        );
       }
 
       if (result.canceled) {
@@ -309,12 +326,14 @@ class QueueEngine {
     ConversionTask task,
     String tmpPath, {
     required bool zeroCopy,
+    required bool software,
   }) {
     return _encoder.encode(
       EncodeRequest(
         task: task,
         tmpPath: tmpPath,
         zeroCopy: zeroCopy,
+        software: software,
         onStatistics: (timeMs, speed) => _onStatistics(task, timeMs, speed),
         onLog: (_) {},
         isCancelled: () => _cancelRequested,
@@ -335,16 +354,25 @@ class QueueEngine {
 
     if (now.difference(_lastNotification).inMilliseconds >= 1000) {
       _lastNotification = now;
-      unawaited(_updateNotification(task, progress));
+      unawaited(_updateNotification(task, progress, timeMs, speed));
     }
   }
 
-  Future<void> _updateNotification(ConversionTask task, double progress) async {
+  Future<void> _updateNotification(
+    ConversionTask task,
+    double progress,
+    int timeMs,
+    double speed,
+  ) async {
     final total = await db.activeCount();
     final percent = (progress * 100).floor().clamp(0, 100);
+    final remainingMs = speed > 0
+        ? ((task.durationMs - timeMs).clamp(0, task.durationMs) / speed).round()
+        : null;
     await bridge.updateConversionService(
-      title: '正在转换 $percent%',
-      text: '${shortenFileName(task.displayName)} · 队列 $total 个',
+      title: '正在转换 $percent% · 速度 ${formatSpeed(speed)}',
+      text:
+          '${shortenFileName(task.displayName)} · 剩余 ${formatEta(remainingMs)} · 队列 $total 个',
       progress: percent,
     );
   }

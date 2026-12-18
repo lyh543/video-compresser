@@ -17,7 +17,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     with WidgetsBindingObserver {
   Map<BitrateBucket, int> _presets = Map.of(kDefaultPresets);
   bool _linkSliders = true;
-  bool _keepOriginal = false;
   bool _loaded = false;
   bool _allFiles = false;
   bool _notifications = false;
@@ -45,12 +44,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     final settings = ref.read(settingsRepositoryProvider);
     final presets = await settings.loadPresets();
     final link = await settings.loadLinkSliders();
-    final keepOriginal = await settings.loadKeepOriginal();
     if (!mounted) return;
     setState(() {
       _presets = presets;
       _linkSliders = link;
-      _keepOriginal = keepOriginal;
       _loaded = true;
     });
     await _refreshPermissions();
@@ -103,11 +100,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     await _persistPresets();
   }
 
-  Future<void> _onKeepOriginalChanged(bool value) async {
-    setState(() => _keepOriginal = value);
-    await ref.read(settingsRepositoryProvider).saveKeepOriginal(value);
-  }
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -152,41 +144,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                           onChanged: _onLinkChanged,
                           title: const Text('三档联动'),
                           subtitle: const Text('调整任一档位时，其余档位按像素比例同步'),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('转换完成后', style: textTheme.titleSmall),
-                        const SizedBox(height: 2),
-                        Text(
-                          '保留原视频时，压缩结果会另存为「文件名_h265.mp4」',
-                          style: textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: SegmentedButton<bool>(
-                            segments: const [
-                              ButtonSegment(
-                                value: false,
-                                label: Text('覆盖掉原视频'),
-                              ),
-                              ButtonSegment(value: true, label: Text('保留原视频')),
-                            ],
-                            selected: {_keepOriginal},
-                            onSelectionChanged: (selection) =>
-                                _onKeepOriginalChanged(selection.first),
-                          ),
                         ),
                       ],
                     ),

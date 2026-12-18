@@ -6,6 +6,8 @@ import 'package:video_compressor/main.dart' as app;
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
+  // Needs a converted original in the trash (convertedPath != null).
+  // Restoring a plain library-deleted video skips the overwrite dialog.
   testWidgets('restore overwrite from trash', (tester) async {
     app.main();
     await tester.pump();
@@ -15,7 +17,12 @@ void main() {
     await tester.tap(find.text('设置').last);
     await tester.pump(const Duration(milliseconds: 800));
 
-    // Trash entry.
+    // Trash entry (below the fold on phone-sized screens).
+    await tester.scrollUntilVisible(
+      find.text('回收站'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(find.text('回收站'));
     await tester.pump(const Duration(milliseconds: 800));
     await tester.pump(const Duration(seconds: 1));

@@ -6,6 +6,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:video_compressor/core/db/database.dart';
+import 'package:video_compressor/core/models/video_codec_support.dart';
 import 'package:video_compressor/core/models/video_item.dart';
 import 'package:video_compressor/core/models/video_meta.dart';
 import 'package:video_compressor/core/queue/queue_engine.dart';
@@ -141,6 +142,25 @@ void main() {
     expect(encoder.requests, hasLength(1));
   });
 
+  test(
+    'software path is used when hardware HEVC codecs are unavailable',
+    () async {
+      bridge.codecSupport = VideoCodecSupport.softwareOnly;
+      await engine.init();
+
+      final request = await makeRequest('software');
+      await engine.enqueue([request]);
+      await engine.waitForIdle();
+
+      expect(encoder.requests, hasLength(1));
+      expect(encoder.requests.single.software, isTrue);
+      expect(encoder.requests.single.zeroCopy, isFalse);
+      final task = (await db.select(db.conversionTasks).get()).single;
+      expect(task.status, TaskStatus.completed);
+      expect(File(request.video.path).readAsBytesSync(), [9, 9, 9, 9]);
+    },
+  );
+
   test('progress and speed are persisted while encoding', () async {
     final started = Completer<void>();
     final release = Completer<void>();
@@ -161,6 +181,12 @@ void main() {
     expect(task.status, TaskStatus.running);
     expect(task.progress, closeTo(0.5, 0.02));
     expect(task.speed, 1.5);
+
+    await waitFor(() async => bridge.updates.isNotEmpty);
+    final update = bridge.updates.last;
+    expect(update['title'], '正在转换 50% · 速度 1.5x');
+    expect(update['text'], contains('剩余 3 秒'));
+    expect(update['text'], contains('队列 1 个'));
 
     release.complete();
     await engine.waitForIdle();

@@ -57,6 +57,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('转换设置'), findsOneWidget);
     expect(find.text('开始转换 (1)'), findsOneWidget);
+    expect(find.text('保留原视频'), findsOneWidget);
     // The batch quality control shows a target bitrate in Mbps, not a ratio.
     expect(find.text('整体目标码率'), findsOneWidget);
     expect(find.text('5 Mbps'), findsOneWidget);
@@ -76,7 +77,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 800));
     expect(find.text('最近完成 (1)'), findsOneWidget);
 
-    // Stop the chart timer and any snackbar timer before the test ends.
+    // Dismiss the widget tree before the snackbar timer ends.
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 4));
 

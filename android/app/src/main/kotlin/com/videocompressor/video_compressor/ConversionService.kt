@@ -107,6 +107,7 @@ class ConversionService : Service() {
     private fun buildNotification(title: String, text: String, progress: Int) = NotificationCompat.Builder(this, CHANNEL_ID)
         .setContentTitle(title)
         .setContentText(text)
+        .setStyle(NotificationCompat.BigTextStyle().bigText(text))
         .setSmallIcon(R.drawable.ic_stat_conversion)
         .setOngoing(true)
         .setOnlyAlertOnce(true)

@@ -49,6 +49,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     final before = tester.element(find.byType(VideoThumbnail));
+    final checkboxRect = tester.getRect(
+      find.byKey(const ValueKey('select-v1')),
+    );
+    final previewRect = tester.getRect(
+      find.byKey(const ValueKey('preview-v1')),
+    );
+    expect(checkboxRect.overlaps(previewRect), isFalse);
+    expect(checkboxRect.right, lessThan(previewRect.left));
 
     // Long press no longer selects the video.
     await tester.longPress(find.text('a.mp4'));

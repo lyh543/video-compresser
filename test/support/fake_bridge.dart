@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:video_compressor/core/models/cpu_usage.dart';
-import 'package:video_compressor/core/models/gpu_usage.dart';
+import 'package:video_compressor/core/models/video_codec_support.dart';
 import 'package:video_compressor/core/models/video_meta.dart';
 import 'package:video_compressor/core/platform/native_bridge.dart';
 
@@ -11,6 +10,7 @@ class FakeNativeBridge extends NativeBridge {
   final List<Map<String, Object?>> updates = [];
   final List<String> stopped = [];
   Uint8List? thumbnail = Uint8List.fromList([1, 2, 3]);
+  VideoCodecSupport codecSupport = VideoCodecSupport.hardware;
   VideoMeta metadata = const VideoMeta(
     durationMs: 10000,
     width: 1920,
@@ -56,15 +56,7 @@ class FakeNativeBridge extends NativeBridge {
   }
 
   @override
-  Future<CpuUsage> cpuUsage() async {
-    return const CpuUsage(scope: 'system', percent: 12);
-  }
-
-  @override
-  Future<GpuUsage> gpuUsage() async => GpuUsage.unsupported;
-
-  @override
-  Future<void> resetCpuUsage() async {}
+  Future<VideoCodecSupport> videoCodecSupport() async => codecSupport;
 
   @override
   void listenStatusTap(VoidCallback callback) {}

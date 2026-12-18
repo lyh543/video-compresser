@@ -60,12 +60,19 @@ class _PlayerPageState extends State<PlayerPage> {
     double milliseconds,
   ) async {
     final target = Duration(milliseconds: milliseconds.round());
+    final resume = _resumeAfterScrub;
+    _resumeAfterScrub = false;
     setState(() => _dragPosition = target);
     try {
       await controller.seekTo(target);
-      if (_resumeAfterScrub) await controller.play();
     } catch (_) {
-      // Seeks can fail for clips whose index is still being built.
+      // Seeks can fail for clips whose index is still being built. Still
+      // restore playback so a failed seek does not leave the video paused.
+    }
+    if (resume) {
+      try {
+        await controller.play();
+      } catch (_) {}
     }
     if (mounted) setState(() => _dragPosition = null);
   }

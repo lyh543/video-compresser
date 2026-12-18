@@ -47,6 +47,7 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
   String? _loadError;
   final List<_Entry> _entries = [];
   Map<BitrateBucket, int> _presets = Map.of(kDefaultPresets);
+  bool _keepOriginal = false;
   double _batchT = 0.5;
   BitrateBucket _batchBucket = BitrateBucket.p1080;
 
@@ -61,6 +62,7 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
       final settings = ref.read(settingsRepositoryProvider);
       final bridge = ref.read(nativeBridgeProvider);
       _presets = await settings.loadPresets();
+      final keepOriginal = await settings.loadKeepOriginal();
 
       final metas = <VideoMeta>[];
       for (final video in widget.videos) {
@@ -103,6 +105,7 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
         _entries
           ..clear()
           ..addAll(entries);
+        _keepOriginal = keepOriginal;
         _loading = false;
         if (entries.isNotEmpty) {
           _batchBucket = entries.first.bucket;
@@ -207,7 +210,12 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
     });
   }
 
-  void _submit() {
+  Future<void> _onKeepOriginalChanged(bool value) async {
+    setState(() => _keepOriginal = value);
+    await ref.read(settingsRepositoryProvider).saveKeepOriginal(value);
+  }
+
+  Future<void> _submit() async {
     final selected = _entries.where((e) => e.selected).toList();
     if (selected.isEmpty) return;
     final requests = selected
@@ -219,6 +227,8 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
           ),
         )
         .toList();
+    await ref.read(settingsRepositoryProvider).saveKeepOriginal(_keepOriginal);
+    if (!mounted) return;
     Navigator.of(context).pop(requests);
   }
 
@@ -435,6 +445,25 @@ class _ConvertSheetState extends ConsumerState<ConvertSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    CheckboxListTile(
+                      key: const ValueKey('keep-original-checkbox'),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      value: _keepOriginal,
+                      onChanged: (value) =>
+                          _onKeepOriginalChanged(value ?? false),
+                      title: Text('保留原视频', style: textTheme.bodyMedium),
+                      subtitle: Text(
+                        _keepOriginal
+                            ? '压缩结果另存为「文件名_h265.mp4」，不覆盖原视频'
+                            : '覆盖原视频，原视频移入回收站',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
                     FilledButton.icon(
                       onPressed: selected.isEmpty ? null : _submit,
                       icon: const Icon(Icons.play_arrow),

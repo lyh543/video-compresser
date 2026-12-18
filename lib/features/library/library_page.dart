@@ -686,9 +686,25 @@ class _VideoTile extends StatelessWidget {
         // A long press must not fall through as a tap and select the video.
         onLongPress: () {},
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          // Material list layout places the 18dp checkbox 16dp from the
+          // leading edge while preserving a 48dp touch target. The target
+          // starts at 1dp (15dp inset + 1dp), and the thumbnail starts one
+          // 16dp visual gap after the checkbox.
+          padding: const EdgeInsets.fromLTRB(1, 8, 16, 8),
           child: Row(
             children: [
+              SizedBox(
+                width: 48,
+                height: 68,
+                child: Center(
+                  child: _ThumbnailCheckbox(
+                    key: ValueKey('select-${item.id}'),
+                    selected: selected,
+                    onTap: onToggle,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 1),
               SizedBox(
                 width: 104,
                 height: 68,
@@ -726,15 +742,6 @@ class _VideoTile extends StatelessWidget {
                               fontSize: 10,
                             ),
                           ),
-                        ),
-                      ),
-                      Positioned(
-                        left: 2,
-                        top: 2,
-                        child: _ThumbnailCheckbox(
-                          key: ValueKey('select-${item.id}'),
-                          selected: selected,
-                          onTap: onToggle,
                         ),
                       ),
                     ],
@@ -782,30 +789,9 @@ class _ThumbnailCheckbox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Semantics(
-      button: true,
-      selected: selected,
       label: selected ? '取消选择视频' : '选择视频',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        onLongPress: () {},
-        child: Container(
-          width: 34,
-          height: 34,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.3),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            selected ? Icons.check_circle : Icons.radio_button_unchecked,
-            size: 22,
-            color: selected ? scheme.primary : Colors.white,
-          ),
-        ),
-      ),
+      child: Checkbox(value: selected, onChanged: (_) => onTap()),
     );
   }
 }
