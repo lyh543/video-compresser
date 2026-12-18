@@ -27,7 +27,7 @@ flutter test test/e2e
 flutter test integration_test/codec_flow_test.dart -d emulator-5554
 ```
 
-该测试自动生成一条普通 H.264 视频和一条带旋转元数据的 H.264 视频，通过真实 `QueueEngine` + FFmpegKit 连续转换，验证输出编码（硬件路径 HEVC、软件路径 H.264）、旋转元数据保持以及无硬件编码器时的 x264 软件回退；不需要预设媒体文件。软件转换会明显慢于真机硬件编码。
+该测试自动生成一条普通 H.264 视频和一条带旋转元数据的 H.264 视频，通过真实 `QueueEngine` + FFmpegKit 连续转换，验证输出 HEVC、旋转元数据保持以及无硬件编码器时的 x265 软件回退；不需要预设媒体文件。软件转换会明显慢于真机硬件编码。
 
 # 真机验收清单
 
@@ -67,12 +67,11 @@ adb logcat -s flutter:V AndroidRuntime:E ConversionService:V
 
 ## 已知需真机确认
 
-- `-hwaccel mediacodec` 是否被该 FFmpeg 构建识别；否则自动走 `h264_mediacodec` / `hevc_mediacodec` 解码；无可用硬件编解码器时使用 x264 软件路径
+- `-hwaccel mediacodec` 是否被该 FFmpeg 构建识别；否则自动走 `h264_mediacodec` / `hevc_mediacodec` 解码；无可用硬件编解码器时使用 x265 软件路径
 - 真机硬件路径的旋转元数据方向（设备端 `codec_flow_test` 已覆盖软件回退路径）
 - MediaCodec 编码器对 `-b:v` 的实际控制精度
-- 硬件 HEVC 编码器是否生成真正的 IDR/CRA 关键帧；若只生成普通 I 帧，应用应自动回退硬件 H.264，拖动进度条时音视频都应正常
 - 通知与前台服务在国产 ROM 后台策略下的存活情况
-- 软件 x264 编码在无硬件编解码器设备上的速度、耗电和码率控制精度
+- 软件 x265 编码在无硬件编解码器设备上的速度、耗电和码率控制精度
 
 ## 2026-12-11 真机结果（Xiaomi Pad 5 / Android 13）
 

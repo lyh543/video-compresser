@@ -2,7 +2,7 @@
 
 本文说明如何用 AVD Manager（Android Studio 的 Device Manager，也常被误写为 ADV Manager）创建、启动 Android 虚拟机，并在其中做手动测试和自动化测试。
 
-本文最后更新于 2026-12-18。当前应用已支持「无硬件 HEVC 编解码器时使用软件 x264 编码」：AVD 不再只能卡在 0%，而是可以在软件模式下完成转换，但性能不能代表真机。
+本文最后更新于 2026-12-18。当前应用已支持「无硬件 HEVC 编解码器时使用软件 x265 编码」：AVD 不再只能卡在 0%，而是可以在软件模式下完成转换，但性能不能代表真机。
 
 ## 结论：AVD 没有硬件 HEVC 编码器，应用会回退到软件编码
 
@@ -12,14 +12,14 @@
 
 - 解码器 `c2.goldfish.h264.decoder`、`c2.goldfish.hevc.decoder` 标记为 `hw-accelerated: 1`。它们是**模拟器提供的虚拟解码器**，不是手机 SoC 的厂商 codec。
 - 编码器没有厂商硬件实现。`dumpsys media.player` 中 HEVC 编码只有 `c2.android.hevc.encoder`（`software-only: 1`，声明尺寸范围最大 512×512）。该软件 MediaCodec 编码器不适合作为本项目主路径。
-- 独立的 FFmpegKit 构建：当前依赖 `ffmpeg_kit_flutter_new_min_gpl`，启用了 MediaCodec 和 libx264（同时打包了仅支持 10 位的 libx265）。设备缺少硬件 HEVC 编解码器时，应用使用 FFmpeg 软件解码 + x264 编码。
+- 独立的 FFmpegKit 构建：当前依赖 `ffmpeg_kit_flutter_new_min_gpl`，启用了 MediaCodec 和 libx265。设备缺少硬件 HEVC 编解码器时，应用使用 FFmpeg 软件解码 + x265 编码。
 
 ### 应用的选择逻辑
 
 应用通过 Android `MediaCodecList` 查询是否存在**同时具备**硬件 HEVC 编码器和硬件 HEVC 解码器：
 
 - 两者都存在：走原来的 MediaCodec 硬件路径（优先零拷贝）。
-- 任一不存在：走软件路径，不再尝试 MediaCodec 编码；FFmpeg 软件解码，x264 编码。
+- 任一不存在：走软件路径，不再尝试 MediaCodec 编码；FFmpeg 软件解码，x265 编码。
 - 状态页会显示一条常驻的「正在使用软件编解码」warning，不会因为切换 Tab 或没有队列任务而消失。
 - 软件路径速度明显慢于真机硬件编码，这是预期行为。
 
@@ -29,7 +29,7 @@
 | --- | --- | --- |
 | 硬件 HEVC 解码 | 有模拟器虚拟解码器 | 有厂商硬件解码器 |
 | 硬件 HEVC 编码 | 无 | 有厂商硬件编码器 |
-| 本项目的压缩转换 | 可完成，走软件 x264（H.264），速度慢 | 可验收硬件 H.265 编码 |
+| 本项目的 H.265 转换 | 可完成，走软件 x265，速度慢 | 可验收硬件编码 |
 | 码率精度 / 速度 / 4K / HDR / 厂商 codec 兼容性 | 不可信 | 必须 |
 
 结论：AVD 适合做 UI、权限、MediaStore、数据库、回收站、队列状态以及软件编解码流程的功能测试；**不能用它验收真机硬件转码性能、码率控制精度和厂商编码器兼容性**。AVD 的「MediaCodec 硬件解码器」也不代表应用在 AVD 上会使用硬件解码——只要硬件编码器缺失，应用就走完全软件路径。
@@ -236,7 +236,7 @@ adb -s emulator-5554 shell am start \
   -n com.videocompressor.video_compressor/.MainActivity
 ```
 
-软件 x264 编码比真机硬件编码慢，AVD 手动测试建议使用短小的测试视频。实际转换路径由设备的硬件 codec 情况自动决定，不需要手动切换。
+软件 x265 编码比真机硬件编码慢，AVD 手动测试建议使用短小的测试视频。实际转换路径由设备的硬件 codec 情况自动决定，不需要手动切换。
 
 ## 4. 手动测试
 
@@ -249,7 +249,7 @@ adb -s emulator-5554 shell am start \
    - 弹窗底部的「保留原视频」复选框默认值来自设置，修改后会持久化；
    - 未勾选时覆盖原视频并移入回收站；勾选时输出另存为「文件名_h265.mp4」。
 4. 进入状态页，确认缺少硬件 HEVC 编解码器时显示「正在使用软件编解码」常驻 warning；有完整硬件 codec 时不显示。状态页不再提供 CPU/GPU 使用率统计。
-5. 完成一次转换。AVD 会使用软件 x264，速度比真机慢；转换完成后检查媒体库中的大小和码率变化。
+5. 完成一次转换。AVD 会使用软件 x265，速度比真机慢；转换完成后检查媒体库中的大小和码率变化。
 6. 把视频删除到回收站，确认文件从媒体库消失、回收站出现该视频；在回收站选中后还原。
 7. 对带旋转元数据的视频重复一次转换，确认输出文件显示方向与源文件一致（旋转元数据保留）。
 
@@ -321,7 +321,7 @@ grep -n -E "Media type 'video/(avc|hevc)'|Encoder |Decoder |software-only|hw-acc
 - `software-only: 0` / `hw-accelerated: 1`：设备标记为硬件加速；
 - `size-range`：该 codec 支持的分辨率范围。
 
-本次 API 34 x86_64 镜像是 `c2.goldfish.*` 虚拟解码器 + 没有厂商硬件 HEVC 编码器。应用不依赖 AVD 的 `c2.android.hevc.encoder`，而是在硬件编码器不可用时使用 x264。
+本次 API 34 x86_64 镜像是 `c2.goldfish.*` 虚拟解码器 + 没有厂商硬件 HEVC 编码器。应用不依赖 AVD 的 `c2.android.hevc.encoder`，而是在硬件编码器不可用时使用 x265。
 
 ### 4.4 手动验收范围
 
@@ -331,7 +331,7 @@ AVD 上建议覆盖：
 - 预览图左侧复选框、多选、右侧文字区域单击选择；
 - 转换设置弹窗的「保留原视频」复选框、目标码率、预计体积；
 - 无硬件 codec 时状态页的常驻软件编码 warning；
-- 软件 x264 转换、取消、删除/恢复；
+- 软件 x265 转换、取消、删除/恢复；
 - 带旋转元数据视频的方向保持。
 
 需要真机覆盖：
@@ -368,9 +368,9 @@ flutter test test/e2e
 `integration_test/codec_flow_test.dart` 会自行生成带头部旋转元数据的 H.264 测试视频，使用真实的 `QueueEngine` + FFmpegKit 连续转换两条任务，验证：
 
 - 真实 FFmpeg 解码/编码流程能执行；
-- 缺少硬件 HEVC 编解码器时走 x264 软件回退；
+- 缺少硬件 HEVC 编解码器时走 x265 软件回退；
 - 连续两次转换不崩溃；
-- 输出编码与路径一致（硬件 HEVC / 软件 H.264），旋转元数据与源视频一致。
+- 输出是 HEVC，旋转元数据与源视频一致。
 
 运行：
 
@@ -389,7 +389,7 @@ flutter test integration_test/codec_flow_test.dart -d emulator-5554
 现在 AVD 可以通过软件转换生成这个 fixture：
 
 1. 按第 3 节安装应用并准备视频；
-2. 在应用里用软件 x264 完成一次转换；
+2. 在应用里用软件 x265 完成一次转换；
 3. 运行：
 
 ```bash
@@ -412,7 +412,7 @@ flutter test integration_test/restore_flow_test.dart \
 - 应用冷启动、权限、设置页、媒体库列表；
 - 从媒体库删除到回收站、无压缩版本的还原；
 - 前台服务/通知、数据库持久化、旋转元数据；
-- 软件 x264 转换（速度慢，使用短视频）；
+- 软件 x265 转换（速度慢，使用短视频）；
 - `dumpsys media.player` 类设备能力断言。
 
 需要避免的依赖：
@@ -440,7 +440,7 @@ CI 可以继续在宿主上运行 `flutter test`（本项目发布 workflow 已�
 
 1. AVD 正常启动，`adb devices` 可见 `emulator-5554`，`sys.boot_completed=1`。
 2. 状态页确认显示常驻的「正在使用软件编解码」warning；设备没有可用的硬件 HEVC 编码器。
-3. 手动 UI 转换了一个 160×96 的 H.264 测试视频：在软件 x264 路径下完成，输出文件为 H.264；状态页同时显示 software warning。
+3. 手动 UI 转换了一个 160×96 的 H.264 测试视频：在软件 x265 路径下完成，输出文件为 HEVC；状态页同时显示 software warning。
 4. `flutter test integration_test/codec_flow_test.dart -d emulator-5554`：两项真实 codec 转换（普通视频和旋转视频）通过，输出 HEVC，旋转元数据保持。
 5. `flutter test integration_test/restore_flow_test.dart -d emulator-5554 --no-uninstall`：在 AVD 软件转换生成的回收站 fixture 上通过还原测试。
 6. `flutter test`：58 个测试通过；`flutter test test/e2e`：16 个通过；`flutter analyze` 无问题。
@@ -454,7 +454,7 @@ CI 可以继续在宿主上运行 `flutter test`（本项目发布 workflow 已�
 - **`INSTALL_FAILED_NO_MATCHING_ABIS`**：系统镜像和 APK 的 ABI 不一致。使用 x86_64 镜像并确认 APK 包含 x86_64 库。
 - **安装成功但启动白屏/只有闪屏**：可能安装的是 integration test 构建覆盖后的 APK；重新执行 `flutter build apk --debug` 再安装。
 - **权限对话框导致自动化测试卡住**：测试进程无法点击系统权限对话框。提前安装 normal debug APK 并用 `pm grant`/`appops` 授权，再运行集成测试。
-- **转换很慢**：AVD 没有硬件 HEVC 编码器，软件 x264 使用 CPU，速度慢是预期行为；状态页的常驻 warning 会提示。硬件性能验收要换真机。
+- **转换很慢**：AVD 没有硬件 HEVC 编码器，软件 x265 使用 CPU，速度慢是预期行为；状态页的常驻 warning 会提示。硬件性能验收要换真机。
 - **状态页没有软件编码 warning，但转换很慢或失败**：检查 `videoCodecSupport` 的 native 探测结果和 logcat；确认当前 AVD 的 MediaCodecList 中没有误报的硬件 HEVC 编码器。
 - **设备离线**：`adb devices` 无设备或 offline 时，先确认 emulator 进程和日志，再执行 `adb kill-server`、`adb start-server`；必要时冷启动（`-no-snapshot`）。
 - **`pm clear` 之后权限丢失**：重新执行第 3 节的 `pm grant` 和 `appops` 命令。

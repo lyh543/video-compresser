@@ -89,12 +89,6 @@ void main() {
           bridge: bridge,
           directories: directories,
         );
-        final codecSupport = await bridge.videoCodecSupport();
-        // Hardware HEVC can fall back to H.264 when the vendor encoder does
-        // not emit real random-access keyframes.
-        final expectedCodecs = codecSupport.hasHardwareHevc
-            ? const ['video/hevc', 'video/avc']
-            : const ['video/avc'];
         await engine.init();
 
         await engine.enqueue([
@@ -122,13 +116,13 @@ void main() {
         }
 
         final normalOutput = await bridge.videoMetadata(normalPath);
-        expect(expectedCodecs, contains(normalOutput.codec));
+        expect(normalOutput.codec, 'video/hevc');
         expect(normalOutput.rotation, normalMeta.rotation);
         expect(normalOutput.width, normalMeta.width);
         expect(normalOutput.height, normalMeta.height);
 
         final rotatedOutput = await bridge.videoMetadata(rotatedPath);
-        expect(expectedCodecs, contains(rotatedOutput.codec));
+        expect(rotatedOutput.codec, 'video/hevc');
         expect(rotatedOutput.rotation, rotatedMeta.rotation);
         expect(rotatedOutput.width, rotatedMeta.width);
         expect(rotatedOutput.height, rotatedMeta.height);

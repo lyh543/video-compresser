@@ -53,7 +53,7 @@ class AboutPage extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            '优先将视频转码为 H.265（兼容性不足时自动回退为 H.264），按目标码率控制体积。原视频保留在应用内回收站。',
+            '将视频转码为 H.265，按目标码率控制体积。原视频保留在应用内回收站。',
             textAlign: TextAlign.center,
             style: textTheme.bodyMedium?.copyWith(
               color: scheme.onSurfaceVariant,
@@ -93,7 +93,7 @@ class AboutPage extends StatelessWidget {
                   leading: Icon(Icons.memory),
                   title: Text('转码引擎'),
                   subtitle: Text(
-                    'FFmpegKit · MediaCodec / x264 软件编码 · GPL-3.0',
+                    'FFmpegKit · MediaCodec / x265 软件编码 · GPL-3.0',
                   ),
                 ),
               ],

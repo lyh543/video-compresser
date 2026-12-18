@@ -39,11 +39,8 @@ void main() {
     expect(args.sublist(0, inputIndex), isNot(contains('h264_mediacodec')));
 
     expect(args, containsAllInOrder(['-c:v', 'hevc_mediacodec']));
-    expect(args, containsAllInOrder(['-profile:v', 'main']));
     expect(args, containsAllInOrder(['-b:v', '3000000']));
     expect(args, containsAllInOrder(['-bitrate_mode', 'cbr']));
-    expect(args, containsAllInOrder(['-tag:v', 'hvc1']));
-    expect(args, containsAllInOrder(['-g', '30']));
     expect(args, containsAllInOrder(['-c:a', 'aac']));
     expect(args.last, '/tmp/out.mp4');
     expect(args, contains('-hwaccel_output_format'));
@@ -97,7 +94,7 @@ void main() {
     expect(args.sublist(0, inputIndex), isNot(contains('-c:v')));
   });
 
-  test('software path uses 8-bit H.264 without MediaCodec options', () {
+  test('software path uses libx265 without MediaCodec options', () {
     final args = FfmpegEncoder.buildArguments(
       task: taskWith(codec: 'video/avc'),
       tmpPath: '/tmp/out.mp4',
@@ -108,56 +105,11 @@ void main() {
     expect(args.sublist(0, inputIndex), isNot(contains('-hwaccel')));
     expect(args.sublist(0, inputIndex), isNot(contains('-c:v')));
     expect(args.sublist(0, inputIndex), contains('-noautorotate'));
-    expect(args, containsAllInOrder(['-c:v', 'libx264']));
+    expect(args, containsAllInOrder(['-c:v', 'libx265']));
     expect(args, containsAllInOrder(['-preset', 'ultrafast']));
-    expect(args, containsAllInOrder(['-pix_fmt', 'yuv420p']));
     expect(args, isNot(contains('hevc_mediacodec')));
-    expect(args, isNot(contains('libx265')));
-    expect(args, isNot(contains('hvc1')));
     expect(args, isNot(contains('-bitrate_mode')));
     expect(args, containsAllInOrder(['-b:v', '3000000']));
-  });
-
-  test('hardware H.264 fallback uses MediaCodec AVC and no HEVC tag', () {
-    final args = FfmpegEncoder.buildArguments(
-      task: taskWith(codec: 'video/avc'),
-      tmpPath: '/tmp/out.mp4',
-      zeroCopy: false,
-      software: false,
-      hardwareH264: true,
-    );
-    expect(args, containsAllInOrder(['-c:v', 'h264_mediacodec']));
-    expect(args, isNot(contains('hevc_mediacodec')));
-    expect(args, isNot(contains('libx264')));
-    expect(args, isNot(contains('hvc1')));
-    expect(args, containsAllInOrder(['-bitrate_mode', 'cbr']));
-    expect(args, containsAllInOrder(['-g', '30']));
-  });
-
-  test('keyframe probe extracts an Annex-B segment of video only', () {
-    final args = FfmpegEncoder.buildKeyframeProbeArguments(
-      inputPath: '/tmp/out.mp4',
-      outputPath: '/tmp/out.hevc',
-      hevc: true,
-      durationMs: 9000,
-    );
-    expect(args, containsAllInOrder(['-t', '5.000']));
-    expect(args, containsAllInOrder(['-map', '0:v:0']));
-    expect(args, containsAllInOrder(['-c', 'copy']));
-    expect(args, containsAllInOrder(['-bsf:v', 'hevc_mp4toannexb']));
-    expect(args, containsAllInOrder(['-f', 'hevc']));
-    expect(args.last, '/tmp/out.hevc');
-  });
-
-  test('random-access NAL counting ignores non-IRAP I frames', () {
-    // VPS, IDR_W_RADL (type 19), TRAIL_R I frame (type 1), CRA (type 21).
-    final hevcBroken = [0, 0, 0, 1, 0x40, 0, 0, 1, 0x26, 0, 0, 1, 0x02];
-    expect(FfmpegEncoder.countRandomAccessNals(hevcBroken, hevc: true), 1);
-    final hevcGood = [...hevcBroken, 0, 0, 1, 0x2a];
-    expect(FfmpegEncoder.countRandomAccessNals(hevcGood, hevc: true), 2);
-
-    final h264Idr = [0, 0, 0, 1, 0x65, 0, 0, 1, 0x41];
-    expect(FfmpegEncoder.countRandomAccessNals(h264Idr, hevc: false), 1);
   });
 
   test('rotation metadata is restored with a stream copy pass', () {

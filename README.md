@@ -1,6 +1,6 @@
 # 视频压缩 (VideoCompressor)
 
-优先使用 Android MediaCodec 硬件编解码，把手机中的视频转码为 H.265 (HEVC) 的 MP4，并按目标码率控制体积；硬件 HEVC 编码器无法生成可随机访问的关键帧或设备没有可用的硬件 HEVC 编解码器时，自动回退为 H.264。
+优先使用 Android MediaCodec 硬件编解码，把手机中的视频转码为 H.265 (HEVC) 的 MP4，并按目标码率控制体积；设备没有可用的硬件 HEVC 编解码器时自动改用软件编解码。
 
 ## 功能
 
@@ -67,11 +67,11 @@ flutter test
 - 主流程 e2e（无 GPU）：`test/e2e/conversion_flow_test.dart` 用假编码器 + 临时目录驱动真实队列引擎，覆盖成功转换、进度、失败、零拷贝回退、软件回退选择、取消、置顶、杀进程恢复、提交中断恢复、还原。
 - UI e2e：`test/e2e/ui_conversion_flow_test.dart` 使用假的权限/媒体/队列引擎，覆盖 列表 → 多选 → 转换配置 → 入队 → 状态页。
 - 真实 FFmpeg 编解码由 `integration_test/codec_flow_test.dart` 在设备/模拟器上验证，覆盖软件回退、连续转换和旋转元数据；硬件编码性能仍需真机验收。
-- Android 虚拟机（AVD）的启动、手动/自动化测试见 [docs/ANDROID_AVD.md](docs/ANDROID_AVD.md)。实测 AVD 没有可用的硬件 HEVC 编码器，但可以通过软件 x264 完成功能测试，不能替代真机做硬件转码验收。
+- Android 虚拟机（AVD）的启动、手动/自动化测试见 [docs/ANDROID_AVD.md](docs/ANDROID_AVD.md)。实测 AVD 没有可用的硬件 HEVC 编码器，但可以通过软件 x265 完成功能测试，不能替代真机做硬件转码验收。
 
 ## 技术说明
 
-- 转码只改变码率，**不改变分辨率**。硬件路径使用 MediaCodec surface 零拷贝；编码完成后会校验输出码流是否真的包含周期性 IDR/CRA 关键帧（部分厂商 HEVC 编码器只标记 I 帧但输出非 IRAP 帧，会导致拖动后只有音频继续），不符合时自动改用硬件 H.264；没有可用的硬件 HEVC 编解码器时再改用 FFmpeg 软件解码 + x264 编码（8 位 H.264，避免内置 10 位 x265 的播放/拖动兼容问题），状态页常驻提示，速度较慢。
+- 转码只改变码率，**不改变分辨率**。硬件路径使用 MediaCodec surface 零拷贝；没有可用的硬件 HEVC 编解码器时，自动改用 FFmpeg 软件解码 + x265 编码，状态页常驻提示，速度较慢。
 - 旋转视频的显示矩阵在编码后用无损 stream-copy 回写，保持与源视频一致。
 - 前台服务与唤醒锁由 `ConversionService` 持有；通知进度由 FFmpeg 的 statistics 回调驱动。
 - 临时文件位于应用外部存储目录，与原视频同卷，提交时通过 rename 原子替换。
@@ -85,6 +85,6 @@ flutter test
 
 ## 依赖
 
-- flutter_riverpod, drift (SQLite), photo_manager, ffmpeg_kit_flutter_new_min_gpl (MediaCodec + x264/x265, GPL), video_player, permission_handler
+- flutter_riverpod, drift (SQLite), photo_manager, ffmpeg_kit_flutter_new_min_gpl (MediaCodec + x265, GPL), video_player, permission_handler
 
 > `ffmpeg_kit_flutter_new_min_gpl` 包含 GPL-3.0 的 x264/x265 组件，使用它的应用需按 GPL-3.0 兼容方式分发。若不能接受 GPL，请改回不包含 GPL 组件的构建，并放弃无硬件编码器时的软件转码。

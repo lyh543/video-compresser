@@ -128,7 +128,7 @@ class _SoftwareCodecWarning extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '当前设备没有可用的硬件 HEVC 编解码器，转换将由 CPU 完成并输出更兼容的 H.264，速度会更慢。',
+                  '当前设备没有可用的硬件 HEVC 编解码器，转换将由 CPU 完成，速度会更慢。',
                   style: textTheme.bodySmall?.copyWith(
                     color: scheme.onTertiaryContainer,
                   ),
