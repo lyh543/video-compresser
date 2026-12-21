@@ -40,6 +40,13 @@ void main() {
     expect(formatBitrate(null), '未知');
   });
 
+  test('frame rate formatting', () {
+    expect(formatFrameRate(30), '30 fps');
+    expect(formatFrameRate(29.97), '29.97 fps');
+    expect(formatFrameRate(23.976), '23.98 fps');
+    expect(formatFrameRate(null), '未知');
+  });
+
   test('estimated bitrate falls back to size and duration', () {
     final item = VideoItem(
       id: 'a',

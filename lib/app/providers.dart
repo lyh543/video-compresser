@@ -5,6 +5,8 @@ import '../core/media/media_repository.dart';
 import '../core/permissions/app_permissions.dart';
 import '../core/models/video_codec_support.dart';
 import '../core/platform/native_bridge.dart';
+import '../core/preview/preview_encoder.dart';
+import '../core/preview/preview_file_store.dart';
 import '../core/queue/queue_engine.dart';
 import '../core/settings/settings_repository.dart';
 import '../core/trash/trash_service.dart';
@@ -36,6 +38,14 @@ final trashServiceProvider = Provider<TrashService>(
 
 final appPermissionsProvider = Provider<AppPermissions>(
   (ref) => AppPermissions(bridge: ref.watch(nativeBridgeProvider)),
+);
+
+final previewClipEncoderProvider = Provider<PreviewClipEncoder>(
+  (ref) => FfmpegPreviewClipEncoder(),
+);
+
+final previewFileStoreProvider = Provider<PreviewFileStore>(
+  (ref) => PreviewFileStore(),
 );
 
 /// Hardware codec state used by the status-page software-mode warning.

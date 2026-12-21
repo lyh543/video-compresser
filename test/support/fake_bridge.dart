@@ -16,6 +16,7 @@ class FakeNativeBridge extends NativeBridge {
     width: 1920,
     height: 1080,
     bitrate: 12000000,
+    frameRate: 30,
     codec: 'video/avc',
   );
 

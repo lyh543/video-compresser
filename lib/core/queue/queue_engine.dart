@@ -254,6 +254,13 @@ class QueueEngine {
       return;
     }
 
+    double? sourceFrameRate;
+    try {
+      sourceFrameRate = (await bridge.videoMetadata(task.sourcePath)).frameRate;
+    } catch (_) {
+      // Frame rate metadata is best effort; encoding still works without it.
+    }
+
     final tmpPath = p.join((await _tmpDirectory()).path, '${task.id}.mp4');
     await _deleteIfExists(tmpPath);
     final claimed = await db.markRunning(task.id, tmpPath, DateTime.now());
@@ -275,6 +282,7 @@ class QueueEngine {
         tmpPath,
         zeroCopy: zeroCopy,
         software: software,
+        frameRate: sourceFrameRate,
       );
 
       // A few devices reject the zero-copy pipeline at runtime even when the
@@ -294,6 +302,7 @@ class QueueEngine {
           tmpPath,
           zeroCopy: false,
           software: false,
+          frameRate: sourceFrameRate,
         );
       }
 
@@ -327,6 +336,7 @@ class QueueEngine {
     String tmpPath, {
     required bool zeroCopy,
     required bool software,
+    double? frameRate,
   }) {
     return _encoder.encode(
       EncodeRequest(
@@ -334,6 +344,7 @@ class QueueEngine {
         tmpPath: tmpPath,
         zeroCopy: zeroCopy,
         software: software,
+        frameRate: frameRate,
         onStatistics: (timeMs, speed) => _onStatistics(task, timeMs, speed),
         onLog: (_) {},
         isCancelled: () => _cancelRequested,

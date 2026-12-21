@@ -34,11 +34,23 @@ class EncodeRequest {
     required this.onStatistics,
     required this.onLog,
     required this.isCancelled,
+    this.trimStartMs,
+    this.trimDurationMs,
+    this.frameRate,
   });
 
   final ConversionTask task;
   final String tmpPath;
   final bool zeroCopy;
+
+  /// Optional clip range for previews. Both values are milliseconds.
+  /// Conversion tasks leave them null and encode the whole source.
+  final int? trimStartMs;
+  final int? trimDurationMs;
+
+  /// Source frame rate. When set the output is encoded at exactly this rate,
+  /// so hardware encoders cannot silently drop to a much lower rate.
+  final double? frameRate;
 
   /// Use FFmpeg's software decoder/encoder instead of MediaCodec.
   final bool software;
@@ -100,6 +112,9 @@ class FfmpegEncoder implements EncoderGateway {
           outputPath: encodePath,
           zeroCopy: request.zeroCopy,
           software: request.software,
+          trimStartMs: request.trimStartMs,
+          trimDurationMs: request.trimDurationMs,
+          frameRate: request.frameRate,
         ),
         request,
         logs,
@@ -264,6 +279,9 @@ class FfmpegEncoder implements EncoderGateway {
     required String outputPath,
     required bool zeroCopy,
     required bool software,
+    int? trimStartMs,
+    int? trimDurationMs,
+    double? frameRate,
   }) {
     final decoder = software || zeroCopy ? null : decoderFor(task.sourceCodec);
     return <String>[
@@ -279,12 +297,21 @@ class FfmpegEncoder implements EncoderGateway {
       // Keep the encoded frame orientation unchanged. The display matrix is
       // restored by [buildRemuxArguments].
       '-noautorotate',
+      if (trimStartMs != null && trimStartMs > 0) ...[
+        '-ss',
+        _secondsArgument(trimStartMs),
+      ],
       '-i',
       task.sourcePath,
       '-map',
       '0:v:0',
       '-map',
       '0:a?',
+      if (trimDurationMs != null) ...['-t', _secondsArgument(trimDurationMs)],
+      if (frameRate != null && frameRate > 0) ...[
+        '-r',
+        _frameRateArgument(frameRate),
+      ],
       '-map_metadata',
       '0',
       if (software) ...[
@@ -352,6 +379,14 @@ class FfmpegEncoder implements EncoderGateway {
       'hvc1',
       outputPath,
     ];
+  }
+
+  static String _secondsArgument(int milliseconds) {
+    return (milliseconds / 1000).toStringAsFixed(3);
+  }
+
+  static String _frameRateArgument(double frameRate) {
+    return frameRate.toStringAsFixed(3);
   }
 
   /// ffmpeg's `-display_rotation` is counter-clockwise, while Android reports

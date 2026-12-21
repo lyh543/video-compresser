@@ -142,6 +142,23 @@ void main() {
     expect(encoder.requests, hasLength(1));
   });
 
+  test('source frame rate is forwarded to the encoder', () async {
+    bridge.metadata = const VideoMeta(
+      durationMs: 10000,
+      width: 1920,
+      height: 1080,
+      bitrate: 12000000,
+      frameRate: 29.97,
+      codec: 'video/avc',
+    );
+    final request = await makeRequest('frame-rate');
+    await engine.enqueue([request]);
+    await engine.waitForIdle();
+
+    expect(encoder.requests, hasLength(1));
+    expect(encoder.requests.single.frameRate, closeTo(29.97, 0.001));
+  });
+
   test(
     'software path is used when hardware HEVC codecs are unavailable',
     () async {

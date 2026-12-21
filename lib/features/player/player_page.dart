@@ -26,7 +26,10 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   Future<void> _init() async {
-    final controller = VideoPlayerController.file(File(widget.path));
+    final controller = VideoPlayerController.file(
+      File(widget.path),
+      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false),
+    );
     _controller = controller;
     try {
       await controller.initialize();

@@ -212,6 +212,8 @@ class MainActivity : FlutterActivity() {
         var rotation = 0
         var retrieverWidth = 0
         var retrieverHeight = 0
+        var frameCount: Long? = null
+        var captureFrameRate: Double? = null
 
         val retriever = MediaMetadataRetriever()
         try {
@@ -224,6 +226,14 @@ class MainActivity : FlutterActivity() {
                 ?.toIntOrNull() ?: 0
             retrieverHeight = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
                 ?.toIntOrNull() ?: 0
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                frameCount = retriever.extractMetadata(
+                    MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT
+                )?.toLongOrNull()?.takeIf { it > 0 }
+            }
+            captureFrameRate = retriever.extractMetadata(
+                MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE
+            )?.toDoubleOrNull()?.takeIf { it > 0.0 }
         } catch (_: Exception) {
             // ignore and rely on MediaExtractor below
         } finally {
@@ -236,6 +246,7 @@ class MainActivity : FlutterActivity() {
         var width = retrieverWidth
         var height = retrieverHeight
         var bitrate: Int? = null
+        var frameRate: Double? = null
         var codec: String? = null
         var hdr = false
         var hasAudio = false
@@ -256,6 +267,9 @@ class MainActivity : FlutterActivity() {
                     }
                     if (format.containsKey(MediaFormat.KEY_BIT_RATE)) {
                         bitrate = format.getInteger(MediaFormat.KEY_BIT_RATE)
+                    }
+                    if (frameRate == null) {
+                        frameRate = readFormatFrameRate(format)
                     }
                     hdr = detectHdr(format)
                 } else if (mime.startsWith("audio/")) {
@@ -282,15 +296,38 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        if (frameCount != null && duration > 0) {
+            val average = frameCount!!.toDouble() * 1000.0 / duration.toDouble()
+            if (average > 0.0) frameRate = average
+        } else if ((frameRate == null || frameRate!! <= 0.0) && captureFrameRate != null) {
+            frameRate = captureFrameRate
+        }
+
         map["durationMs"] = duration
         map["width"] = width
         map["height"] = height
         map["rotation"] = rotation
         map["bitrate"] = bitrate
+        map["frameRate"] = frameRate
         map["codec"] = codec
         map["hdr"] = hdr
         map["hasAudio"] = hasAudio
         return map
+    }
+
+    private fun readFormatFrameRate(format: MediaFormat): Double? {
+        if (!format.containsKey(MediaFormat.KEY_FRAME_RATE)) return null
+        return try {
+            val rate = format.getInteger(MediaFormat.KEY_FRAME_RATE)
+            if (rate > 0) rate.toDouble() else null
+        } catch (_: Exception) {
+            try {
+                val rate = format.getFloat(MediaFormat.KEY_FRAME_RATE)
+                if (rate > 0f) rate.toDouble() else null
+            } catch (_: Exception) {
+                null
+            }
+        }
     }
 
     private fun detectHdr(format: MediaFormat): Boolean {

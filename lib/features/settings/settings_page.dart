@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../core/models/bitrate_bucket.dart';
 import '../about/about_page.dart';
+import '../preview/preview_page.dart';
 import '../trash/trash_page.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
@@ -144,6 +145,19 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                           onChanged: _onLinkChanged,
                           title: const Text('三档联动'),
                           subtitle: const Text('调整任一档位时，其余档位按像素比例同步'),
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.compare),
+                          title: const Text('效果预览'),
+                          subtitle: const Text('对比原始与 1/4、1/2、3/4 码率效果'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (context) => const PreviewPage(),
+                            ),
+                          ),
                         ),
                       ],
                     ),

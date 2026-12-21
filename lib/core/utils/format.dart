@@ -36,6 +36,16 @@ String formatBitrate(int? bitsPerSecond) {
   return '${(bitsPerSecond / 1000).round()} kbps';
 }
 
+/// Formats a frame rate, avoiding unnecessary decimal places.
+String formatFrameRate(double? frameRate) {
+  if (frameRate == null || frameRate <= 0) return '未知';
+  final rounded = (frameRate * 100).round() / 100;
+  final text = rounded == rounded.roundToDouble()
+      ? rounded.toStringAsFixed(0)
+      : rounded.toStringAsFixed(2);
+  return '$text fps';
+}
+
 /// Formats a speed multiplier, e.g. `1.8x`.
 String formatSpeed(double? speed) {
   if (speed == null || speed <= 0) return '—';

@@ -160,6 +160,66 @@ void main() {
     expect(args.last, '/tmp/out.mp4');
   });
 
+  test('preview clip arguments trim by input seek and output duration', () {
+    final args = FfmpegEncoder.buildArguments(
+      task: taskWith(targetBitrate: 3000000),
+      outputPath: '/tmp/preview.mp4',
+      zeroCopy: false,
+      software: true,
+      trimStartMs: 1500,
+      trimDurationMs: 5000,
+    );
+    final inputIndex = args.indexOf('-i');
+    final seekIndex = args.indexOf('-ss');
+    expect(seekIndex, lessThan(inputIndex));
+    expect(args[seekIndex + 1], '1.500');
+    expect(args, containsAllInOrder(['-t', '5.000']));
+    expect(args, containsAllInOrder(['-b:v', '3000000']));
+    expect(args, containsAllInOrder(['-c:a', 'aac']));
+    expect(args.last, '/tmp/preview.mp4');
+  });
+
+  test('hardware preview clip arguments carry the same trim range', () {
+    final args = FfmpegEncoder.buildArguments(
+      task: taskWith(targetBitrate: 4500000),
+      outputPath: '/tmp/preview.ts',
+      zeroCopy: true,
+      software: false,
+      trimStartMs: 2500,
+      trimDurationMs: 4000,
+    );
+    final inputIndex = args.indexOf('-i');
+    expect(args.indexOf('-ss'), lessThan(inputIndex));
+    expect(args, containsAllInOrder(['-ss', '2.500']));
+    expect(args, containsAllInOrder(['-t', '4.000']));
+    expect(args, containsAllInOrder(['-b:v', '4500000']));
+    expect(args, containsAllInOrder(['-f', 'mpegts']));
+  });
+
+  test('preview clip keeps the source frame rate', () {
+    final args = FfmpegEncoder.buildArguments(
+      task: taskWith(targetBitrate: 3000000),
+      outputPath: '/tmp/preview.mp4',
+      zeroCopy: false,
+      software: true,
+      frameRate: 29.97,
+    );
+    expect(args, containsAllInOrder(['-r', '29.970']));
+  });
+
+  test('zero trim start is omitted', () {
+    final args = FfmpegEncoder.buildArguments(
+      task: taskWith(),
+      outputPath: '/tmp/preview.mp4',
+      zeroCopy: false,
+      software: true,
+      trimStartMs: 0,
+      trimDurationMs: 5000,
+    );
+    expect(args, isNot(contains('-ss')));
+    expect(args, containsAllInOrder(['-t', '5.000']));
+  });
+
   test('decoder mapping covers common Android codecs', () {
     expect(FfmpegEncoder.decoderFor('video/avc'), 'h264_mediacodec');
     expect(FfmpegEncoder.decoderFor('video/hevc'), 'hevc_mediacodec');
