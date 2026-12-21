@@ -126,6 +126,22 @@ void main() {
         expect(rotatedOutput.rotation, rotatedMeta.rotation);
         expect(rotatedOutput.width, rotatedMeta.width);
         expect(rotatedOutput.height, rotatedMeta.height);
+
+        // A 91-frame source at 30 fps leaves margin beyond the 2-second GOP
+        // boundary. FFmpeg's MP4/global-header hardware path used to mark
+        // those samples as keyframes while still writing them as TRAIL_R NAL
+        // units.
+        for (final (name, path) in [
+          ('normal', normalPath),
+          ('rotated', rotatedPath),
+        ]) {
+          final nals = await _extractHevc(work, path, name);
+          expect(
+            _countIrapNals(nals),
+            greaterThanOrEqualTo(2),
+            reason: '$name output has no periodic IRAP frame',
+          );
+        }
       } finally {
         await db.close();
         if (await work.exists()) await work.delete(recursive: true);
@@ -154,7 +170,7 @@ Future<String> _generateSource(
   const width = 160;
   const height = 96;
   const fps = 30;
-  const frames = 30;
+  const frames = 91;
 
   final rawPath = p.join(work.path, '$name.yuv');
   final basePath = p.join(work.path, '${name}_base.mp4');
@@ -228,6 +244,40 @@ Future<String> _generateSource(
     sourcePath,
   ], 'rotate $name');
   return sourcePath;
+}
+
+Future<Uint8List> _extractHevc(
+  Directory work,
+  String videoPath,
+  String name,
+) async {
+  final rawPath = p.join(work.path, '${name}_output.hevc');
+  await _runFfmpeg([
+    '-hide_banner',
+    '-y',
+    '-i',
+    videoPath,
+    '-map',
+    '0:v:0',
+    '-c',
+    'copy',
+    '-f',
+    'hevc',
+    rawPath,
+  ], 'extract $name HEVC');
+  return File(rawPath).readAsBytes();
+}
+
+int _countIrapNals(Uint8List bytes) {
+  var count = 0;
+  for (var i = 0; i + 3 < bytes.length; i++) {
+    if (bytes[i] != 0 || bytes[i + 1] != 0 || bytes[i + 2] != 1) continue;
+    final header = i + 3;
+    final type = (bytes[header] >> 1) & 0x3f;
+    if (type >= 16 && type <= 23) count++;
+    i = header;
+  }
+  return count;
 }
 
 Future<void> _runFfmpeg(List<String> arguments, String label) async {

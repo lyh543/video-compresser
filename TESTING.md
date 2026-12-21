@@ -27,7 +27,7 @@ flutter test test/e2e
 flutter test integration_test/codec_flow_test.dart -d emulator-5554
 ```
 
-该测试自动生成一条普通 H.264 视频和一条带旋转元数据的 H.264 视频，通过真实 `QueueEngine` + FFmpegKit 连续转换，验证输出 HEVC、旋转元数据保持以及无硬件编码器时的 x265 软件回退；不需要预设媒体文件。软件转换会明显慢于真机硬件编码。
+该测试自动生成一条普通 H.264 视频和一条带旋转元数据的 H.264 视频，通过真实 `QueueEngine` + FFmpegKit 连续转换，验证输出 HEVC、旋转元数据保持、无硬件编码器时的 x265 软件回退，以及 91 帧 / 30 fps 源码跨越 2 秒 GOP 边界后输出至少包含 2 个真实 IRAP（周期性 IDR）；不需要预设媒体文件。软件转换会明显慢于真机硬件编码。
 
 # 真机验收清单
 

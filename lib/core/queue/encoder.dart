@@ -79,81 +79,119 @@ class FfmpegEncoder implements EncoderGateway {
   @override
   Future<EncoderResult> encode(EncodeRequest request) async {
     final logs = <String>[];
-    var result = await _runSession(
-      buildArguments(
-        task: request.task,
-        tmpPath: request.tmpPath,
-        zeroCopy: request.zeroCopy,
-        software: request.software,
-      ),
-      request,
-      logs,
-      reportStatistics: true,
-    );
+    final hardware = !request.software;
 
-    if (!result.success || result.canceled) return result;
+    // FFmpeg's MediaCodec + MP4/global-header path writes a dummy frame and
+    // flushes the codec before encoding real content. On some vendor HEVC
+    // encoders that makes later GOP boundaries TRAIL_R frames instead of
+    // IRAPs. Encoding to MPEG-TS avoids that path; the final stream-copy pass
+    // writes MP4 (and restores the display matrix).
+    final encodePath = hardware ? '${request.tmpPath}.ts' : request.tmpPath;
 
-    final mainOutputSize = await _lengthOf(request.tmpPath);
-    if (mainOutputSize <= 0) {
+    try {
+      if (hardware) {
+        await _deleteIfExists(encodePath);
+        await _deleteIfExists(request.tmpPath);
+      }
+
+      var result = await _runSession(
+        buildArguments(
+          task: request.task,
+          outputPath: encodePath,
+          zeroCopy: request.zeroCopy,
+          software: request.software,
+        ),
+        request,
+        logs,
+        reportStatistics: true,
+      );
+
+      if (!result.success || result.canceled) return result;
+
+      final mainOutputSize = await _lengthOf(encodePath);
+      if (mainOutputSize <= 0) {
+        return _emptyOutputFailure(result, request, logs);
+      }
+
+      if (hardware) {
+        if (!request.isCancelled()) {
+          // The TS intermediate has no display matrix. Apply it while
+          // remuxing to the final MP4, which also adds faststart/hvc1.
+          final remuxResult = await _runSession(
+            buildRemuxArguments(
+              inputPath: encodePath,
+              outputPath: request.tmpPath,
+              rotation: request.task.rotation,
+            ),
+            request,
+            logs,
+            reportStatistics: false,
+          );
+          if (!remuxResult.success || remuxResult.canceled) {
+            await _deleteIfExists(request.tmpPath);
+            return remuxResult;
+          }
+          if (await _lengthOf(request.tmpPath) <= 0) {
+            await _deleteIfExists(request.tmpPath);
+            return _emptyOutputFailure(remuxResult, request, logs);
+          }
+          result = remuxResult;
+        }
+      } else if (!request.isCancelled() &&
+          rotationMetadataValue(request.task.rotation) != null) {
+        // Preserve the original display rotation. FFmpeg does not reliably
+        // carry the display matrix through MediaCodec hardware pipelines, so
+        // the frame data is kept unrotated (`-noautorotate`) and the matrix is
+        // copied back with a lossless stream-copy pass.
+        final rotatedPath = '${request.tmpPath}.rotate.mp4';
+        await _deleteIfExists(rotatedPath);
+        final rotationResult = await _runSession(
+          buildRemuxArguments(
+            inputPath: request.tmpPath,
+            outputPath: rotatedPath,
+            rotation: request.task.rotation,
+          ),
+          request,
+          logs,
+          reportStatistics: false,
+        );
+        if (!rotationResult.success || rotationResult.canceled) {
+          await _deleteIfExists(rotatedPath);
+          return rotationResult;
+        }
+        if (await _lengthOf(rotatedPath) <= 0) {
+          await _deleteIfExists(rotatedPath);
+          return _emptyOutputFailure(rotationResult, request, logs);
+        }
+        try {
+          await _replaceWithRotatedFile(request.tmpPath, rotatedPath);
+        } catch (_) {
+          await _deleteIfExists(rotatedPath);
+          return _emptyOutputFailure(rotationResult, request, logs);
+        }
+        result = rotationResult;
+      }
+
+      final outputSize = await _lengthOf(request.tmpPath);
       return EncoderResult(
-        success: false,
+        success: !request.isCancelled() && result.success && outputSize > 0,
         canceled: request.isCancelled(),
         returnCode: result.returnCode,
         output: result.output,
         logs: logs,
       );
+    } finally {
+      if (hardware) await _deleteIfExists(encodePath);
     }
+  }
 
-    // Preserve the original display rotation. FFmpeg does not reliably carry
-    // the display matrix through MediaCodec hardware pipelines, so the frame
-    // data is kept unrotated (`-noautorotate`) and the matrix is copied back
-    // with a lossless stream-copy pass.
-    if (!request.isCancelled() &&
-        rotationMetadataValue(request.task.rotation) != null) {
-      final rotatedPath = '${request.tmpPath}.rotate.mp4';
-      await _deleteIfExists(rotatedPath);
-      final rotationResult = await _runSession(
-        buildRotationArguments(
-          inputPath: request.tmpPath,
-          outputPath: rotatedPath,
-          rotation: request.task.rotation,
-        ),
-        request,
-        logs,
-        reportStatistics: false,
-      );
-      if (!rotationResult.success || rotationResult.canceled) {
-        await _deleteIfExists(rotatedPath);
-        return rotationResult;
-      }
-      if (await _lengthOf(rotatedPath) <= 0) {
-        await _deleteIfExists(rotatedPath);
-        return EncoderResult(
-          success: false,
-          canceled: request.isCancelled(),
-          returnCode: rotationResult.returnCode,
-          output: rotationResult.output,
-          logs: logs,
-        );
-      }
-      try {
-        await _replaceWithRotatedFile(request.tmpPath, rotatedPath);
-      } catch (_) {
-        await _deleteIfExists(rotatedPath);
-        return EncoderResult(
-          success: false,
-          canceled: request.isCancelled(),
-          returnCode: rotationResult.returnCode,
-          output: rotationResult.output,
-          logs: logs,
-        );
-      }
-      result = rotationResult;
-    }
-
-    final outputSize = await _lengthOf(request.tmpPath);
+  EncoderResult _emptyOutputFailure(
+    EncoderResult result,
+    EncodeRequest request,
+    List<String> logs,
+  ) {
     return EncoderResult(
-      success: !request.isCancelled() && result.success && outputSize > 0,
+      success: false,
       canceled: request.isCancelled(),
       returnCode: result.returnCode,
       output: result.output,
@@ -215,12 +253,15 @@ class FfmpegEncoder implements EncoderGateway {
     }
   }
 
-  /// Builds the FFmpeg argument list for a conversion task.
+  /// Builds the first FFmpeg pass for a conversion task.
   ///
+  /// The MediaCodec path writes MPEG-TS so it does not enter FFmpeg's
+  /// MP4/global-header path, which breaks periodic IRAP generation on some
+  /// vendor HEVC encoders. The software path can write the final MP4 directly.
   /// Kept static so it can be unit-tested without loading the native library.
   static List<String> buildArguments({
     required ConversionTask task,
-    required String tmpPath,
+    required String outputPath,
     required bool zeroCopy,
     required bool software,
   }) {
@@ -236,7 +277,7 @@ class FfmpegEncoder implements EncoderGateway {
       ],
       if (decoder != null) ...['-c:v', decoder],
       // Keep the encoded frame orientation unchanged. The display matrix is
-      // restored after encoding by [buildRotationArguments].
+      // restored by [buildRemuxArguments].
       '-noautorotate',
       '-i',
       task.sourcePath,
@@ -269,29 +310,34 @@ class FfmpegEncoder implements EncoderGateway {
       '128k',
       '-sn',
       '-dn',
-      '-movflags',
-      '+faststart',
-      '-tag:v',
-      'hvc1',
-      tmpPath,
+      if (software) ...[
+        '-movflags',
+        '+faststart',
+        '-tag:v',
+        'hvc1',
+      ] else ...[
+        '-f',
+        'mpegts',
+      ],
+      outputPath,
     ];
   }
 
-  /// Builds the stream-copy pass that restores the display rotation metadata.
-  static List<String> buildRotationArguments({
+  /// Builds the stream-copy pass that writes the final MP4.
+  ///
+  /// Used for the hardware MPEG-TS intermediate and for software outputs that
+  /// need their display matrix restored. Rotation is an input option for
+  /// stream copy; zero means the source has no rotation metadata.
+  static List<String> buildRemuxArguments({
     required String inputPath,
     required String outputPath,
     required int rotation,
   }) {
     final displayRotation = rotationMetadataValue(rotation);
-    if (displayRotation == null) {
-      throw ArgumentError.value(rotation, 'rotation', 'must not be zero');
-    }
     return <String>[
       '-hide_banner',
       '-y',
-      '-display_rotation',
-      '$displayRotation',
+      if (displayRotation != null) ...['-display_rotation', '$displayRotation'],
       '-i',
       inputPath,
       '-map',
@@ -302,6 +348,8 @@ class FfmpegEncoder implements EncoderGateway {
       '0',
       '-movflags',
       '+faststart',
+      '-tag:v',
+      'hvc1',
       outputPath,
     ];
   }

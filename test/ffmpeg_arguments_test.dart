@@ -25,10 +25,10 @@ ConversionTask taskWith({String? codec, int targetBitrate = 3000000}) {
 }
 
 void main() {
-  test('zero-copy arguments enable MediaCodec hwaccel and CBR H.265', () {
+  test('zero-copy hardware arguments encode CBR H.265 to MPEG-TS', () {
     final args = FfmpegEncoder.buildArguments(
       task: taskWith(codec: 'video/avc'),
-      tmpPath: '/tmp/out.mp4',
+      outputPath: '/tmp/out.ts',
       zeroCopy: true,
       software: false,
     );
@@ -42,14 +42,18 @@ void main() {
     expect(args, containsAllInOrder(['-b:v', '3000000']));
     expect(args, containsAllInOrder(['-bitrate_mode', 'cbr']));
     expect(args, containsAllInOrder(['-c:a', 'aac']));
-    expect(args.last, '/tmp/out.mp4');
+    expect(args, containsAllInOrder(['-f', 'mpegts']));
+    expect(args.last, '/tmp/out.ts');
     expect(args, contains('-hwaccel_output_format'));
+    expect(args, isNot(contains('-movflags')));
+    expect(args, isNot(contains('-tag:v')));
+    expect(args, isNot(contains('hvc1')));
   });
 
   test('explicit decoder path selects the source codec wrapper', () {
     final args = FfmpegEncoder.buildArguments(
       task: taskWith(codec: 'video/avc'),
-      tmpPath: '/tmp/out.mp4',
+      outputPath: '/tmp/out.ts',
       zeroCopy: false,
       software: false,
     );
@@ -66,7 +70,7 @@ void main() {
     expect(
       FfmpegEncoder.buildArguments(
         task: taskWith(codec: 'video/hevc'),
-        tmpPath: '/tmp/out.mp4',
+        outputPath: '/tmp/out.ts',
         zeroCopy: false,
         software: false,
       ).sublist(0, 5),
@@ -75,7 +79,7 @@ void main() {
     expect(
       FfmpegEncoder.buildArguments(
         task: taskWith(codec: 'video/av01'),
-        tmpPath: '/tmp/out.mp4',
+        outputPath: '/tmp/out.ts',
         zeroCopy: false,
         software: false,
       ).sublist(0, 5),
@@ -86,7 +90,7 @@ void main() {
   test('unknown source codec uses no explicit input decoder', () {
     final args = FfmpegEncoder.buildArguments(
       task: taskWith(codec: 'video/unknown'),
-      tmpPath: '/tmp/out.mp4',
+      outputPath: '/tmp/out.ts',
       zeroCopy: false,
       software: false,
     );
@@ -94,10 +98,10 @@ void main() {
     expect(args.sublist(0, inputIndex), isNot(contains('-c:v')));
   });
 
-  test('software path uses libx265 without MediaCodec options', () {
+  test('software path writes MP4 directly with libx265', () {
     final args = FfmpegEncoder.buildArguments(
       task: taskWith(codec: 'video/avc'),
-      tmpPath: '/tmp/out.mp4',
+      outputPath: '/tmp/out.mp4',
       zeroCopy: false,
       software: true,
     );
@@ -110,18 +114,23 @@ void main() {
     expect(args, isNot(contains('hevc_mediacodec')));
     expect(args, isNot(contains('-bitrate_mode')));
     expect(args, containsAllInOrder(['-b:v', '3000000']));
+    expect(args, containsAllInOrder(['-movflags', '+faststart']));
+    expect(args, containsAllInOrder(['-tag:v', 'hvc1']));
+    expect(args, isNot(contains('-f')));
+    expect(args, isNot(contains('mpegts')));
+    expect(args.last, '/tmp/out.mp4');
   });
 
-  test('rotation metadata is restored with a stream copy pass', () {
+  test('remux restores rotation metadata and writes MP4 copy', () {
     expect(FfmpegEncoder.rotationMetadataValue(0), isNull);
     expect(FfmpegEncoder.rotationMetadataValue(360), isNull);
     expect(FfmpegEncoder.rotationMetadataValue(90), 270);
     expect(FfmpegEncoder.rotationMetadataValue(180), 180);
     expect(FfmpegEncoder.rotationMetadataValue(270), 90);
 
-    final args = FfmpegEncoder.buildRotationArguments(
-      inputPath: '/tmp/out.mp4',
-      outputPath: '/tmp/out.rotate.mp4',
+    final args = FfmpegEncoder.buildRemuxArguments(
+      inputPath: '/tmp/out.ts',
+      outputPath: '/tmp/out.mp4',
       rotation: 90,
     );
     final inputIndex = args.indexOf('-i');
@@ -131,7 +140,24 @@ void main() {
     );
     expect(args, containsAllInOrder(['-map', '0']));
     expect(args, containsAllInOrder(['-c', 'copy']));
-    expect(args.last, '/tmp/out.rotate.mp4');
+    expect(args, containsAllInOrder(['-map_metadata', '0']));
+    expect(args, containsAllInOrder(['-movflags', '+faststart']));
+    expect(args, containsAllInOrder(['-tag:v', 'hvc1']));
+    expect(args.last, '/tmp/out.mp4');
+  });
+
+  test('remux without rotation omits display matrix override', () {
+    final args = FfmpegEncoder.buildRemuxArguments(
+      inputPath: '/tmp/out.ts',
+      outputPath: '/tmp/out.mp4',
+      rotation: 0,
+    );
+    expect(args, isNot(contains('-display_rotation')));
+    expect(args, containsAllInOrder(['-map', '0']));
+    expect(args, containsAllInOrder(['-c', 'copy']));
+    expect(args, containsAllInOrder(['-movflags', '+faststart']));
+    expect(args, containsAllInOrder(['-tag:v', 'hvc1']));
+    expect(args.last, '/tmp/out.mp4');
   });
 
   test('decoder mapping covers common Android codecs', () {

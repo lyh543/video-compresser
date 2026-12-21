@@ -66,13 +66,13 @@ flutter test
 - 单元测试：码率比例/格式、队列数据库、回收站还原、转换预检、FFmpeg 参数构建、旋转元数据。
 - 主流程 e2e（无 GPU）：`test/e2e/conversion_flow_test.dart` 用假编码器 + 临时目录驱动真实队列引擎，覆盖成功转换、进度、失败、零拷贝回退、软件回退选择、取消、置顶、杀进程恢复、提交中断恢复、还原。
 - UI e2e：`test/e2e/ui_conversion_flow_test.dart` 使用假的权限/媒体/队列引擎，覆盖 列表 → 多选 → 转换配置 → 入队 → 状态页。
-- 真实 FFmpeg 编解码由 `integration_test/codec_flow_test.dart` 在设备/模拟器上验证，覆盖软件回退、连续转换和旋转元数据；硬件编码性能仍需真机验收。
+- 真实 FFmpeg 编解码由 `integration_test/codec_flow_test.dart` 在设备/模拟器上验证，覆盖软件回退、连续转换、旋转元数据与周期 IRAP；硬件编码性能仍需真机验收。
 - Android 虚拟机（AVD）的启动、手动/自动化测试见 [docs/ANDROID_AVD.md](docs/ANDROID_AVD.md)。实测 AVD 没有可用的硬件 HEVC 编码器，但可以通过软件 x265 完成功能测试，不能替代真机做硬件转码验收。
 
 ## 技术说明
 
-- 转码只改变码率，**不改变分辨率**。硬件路径使用 MediaCodec surface 零拷贝；没有可用的硬件 HEVC 编解码器时，自动改用 FFmpeg 软件解码 + x265 编码，状态页常驻提示，速度较慢。
-- 旋转视频的显示矩阵在编码后用无损 stream-copy 回写，保持与源视频一致。
+- 转码只改变码率，**不改变分辨率**。硬件路径使用 MediaCodec surface 零拷贝，先编码为 MPEG-TS，再用无损 stream-copy 封装为 MP4，避开 FFmpeg MediaCodec 直出 MP4 时部分厂商编码器丢失周期 IRAP 的问题；没有可用的硬件 HEVC 编解码器时，自动改用 FFmpeg 软件解码 + x265 编码并直接输出 MP4，状态页常驻提示，速度较慢。
+- 旋转视频的显示矩阵在最终 stream-copy 封装时回写，保持与源视频一致。
 - 前台服务与唤醒锁由 `ConversionService` 持有；通知进度由 FFmpeg 的 statistics 回调驱动。
 - 临时文件位于应用外部存储目录，与原视频同卷，提交时通过 rename 原子替换。
 - 媒体移动/写回依赖「所有文件访问」(MANAGE_EXTERNAL_STORAGE)，适用于侧载分发。
