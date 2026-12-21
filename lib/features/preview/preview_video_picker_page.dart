@@ -9,8 +9,9 @@ import '../../core/models/video_item.dart';
 import '../../core/utils/format.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/video_thumbnail.dart';
+import 'preview_segment_page.dart';
 
-/// Single-select video picker used by the preview page.
+/// First page of the effect-preview flow: choose the source video.
 class PreviewVideoPickerPage extends ConsumerStatefulWidget {
   const PreviewVideoPickerPage({super.key});
 
@@ -27,6 +28,7 @@ class _PreviewVideoPickerPageState extends ConsumerState<PreviewVideoPickerPage>
   PermissionState? _permission;
   bool _loading = false;
   bool _loadingMore = false;
+  bool _opening = false;
   bool _hasMore = true;
   int _page = 0;
   String? _error;
@@ -142,13 +144,23 @@ class _PreviewVideoPickerPageState extends ConsumerState<PreviewVideoPickerPage>
     }
   }
 
-  void _select(VideoItem item) {
+  Future<void> _select(VideoItem item) async {
+    if (_opening) return;
     if (item.path.isEmpty) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('无法读取视频文件')));
       return;
     }
-    Navigator.of(context).pop(item);
+    setState(() => _opening = true);
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (context) => PreviewSegmentPage(video: item),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
   }
 
   @override
@@ -233,7 +245,7 @@ class _PreviewVideoPickerPageState extends ConsumerState<PreviewVideoPickerPage>
             overflow: TextOverflow.ellipsis,
           ),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => _select(item),
+          onTap: () => unawaited(_select(item)),
         );
       },
     );

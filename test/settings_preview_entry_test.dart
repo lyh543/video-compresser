@@ -12,7 +12,7 @@ import 'support/fake_preview.dart';
 import 'support/fakes.dart';
 
 void main() {
-  testWidgets('settings entry opens the preview page and its video picker', (
+  testWidgets('settings entry opens the video picker page', (
     tester,
   ) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());

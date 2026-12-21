@@ -15,24 +15,26 @@ import '../../core/preview/preview_plan.dart';
 import '../../core/utils/format.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/video_thumbnail.dart';
-import 'preview_comparison.dart';
+import 'preview_effect_page.dart';
 import 'preview_playback.dart';
 import 'preview_segment_picker.dart';
-import 'preview_video_picker_page.dart';
 
 typedef _EncoderProfile = ({bool software, bool zeroCopy});
 
-/// Select a video and a short segment, then compare the original with three
-/// re-encodes at 1/4, 1/2 and 3/4 of the source bitrate.
-class PreviewPage extends ConsumerStatefulWidget {
-  const PreviewPage({super.key});
+/// Select a short segment of [video] and generate the three preview clips.
+///
+/// This is a standalone page so that returning from the comparison page comes
+/// back here with the chosen segment intact.
+class PreviewSegmentPage extends ConsumerStatefulWidget {
+  const PreviewSegmentPage({super.key, required this.video});
+
+  final VideoItem video;
 
   @override
-  ConsumerState<PreviewPage> createState() => _PreviewPageState();
+  ConsumerState<PreviewSegmentPage> createState() => _PreviewSegmentPageState();
 }
 
-class _PreviewPageState extends ConsumerState<PreviewPage>
-    with WidgetsBindingObserver {
+class _PreviewSegmentPageState extends ConsumerState<PreviewSegmentPage> {
   static const int _variantCount = 3;
 
   late final PreviewClipEncoder _encoder;
@@ -42,7 +44,6 @@ class _PreviewPageState extends ConsumerState<PreviewPage>
   final List<String?> _variantErrors = List.filled(_variantCount, null);
   final List<double> _variantProgress = List.filled(_variantCount, 0);
 
-  VideoItem? _video;
   VideoMeta? _meta;
   List<PreviewRate> _rates = const [];
   PreviewSegment? _segment;
@@ -50,50 +51,45 @@ class _PreviewPageState extends ConsumerState<PreviewPage>
   int? _sourceBitrate;
   double _videoAspectRatio = 16 / 9;
 
-  PreviewPlaybackController? _playback;
   Directory? _sessionDir;
   Future<void>? _generationTask;
 
-  bool _loadingMeta = false;
-  bool _picking = false;
+  bool _loadingMeta = true;
   bool _generating = false;
   bool _startingGeneration = false;
   bool _cancelRequested = false;
-  bool _initializingPlayback = false;
+
+  /// True while the effect-preview page owns the generated clips. The preview
+  /// player on this page stays disabled until that page has released them.
+  bool _previewing = false;
 
   @override
   void initState() {
     super.initState();
     _encoder = ref.read(previewClipEncoderProvider);
     _files = ref.read(previewFileStoreProvider);
-    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_pickVideo());
+      if (mounted) unawaited(_loadVideo());
     });
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     unawaited(SystemChrome.setPreferredOrientations(const []));
     _cancelRequested = true;
     unawaited(_encoder.cancel());
-    final playback = _playback;
-    _playback = null;
     final session = _sessionDir;
     _sessionDir = null;
     final generationTask = _generationTask;
     _generationTask = null;
-    unawaited(_cleanupAfterDispose(playback, session, generationTask));
+    unawaited(_cleanupAfterDispose(session, generationTask));
     super.dispose();
   }
 
   Future<void> _cleanupAfterDispose(
-    PreviewPlaybackController? playback,
     Directory? session,
     Future<void>? generationTask,
   ) async {
-    if (playback != null) await playback.close();
     if (generationTask != null) {
       try {
         await generationTask;
@@ -104,47 +100,8 @@ class _PreviewPageState extends ConsumerState<PreviewPage>
     await _files.deleteSession(session);
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden) {
-      unawaited(_playback?.pause());
-    }
-  }
-
-  Future<void> _pickVideo() async {
-    if (_picking || _generating || _startingGeneration) return;
-    setState(() => _picking = true);
-    unawaited(_playback?.pause());
-    VideoItem? item;
-    try {
-      if (!mounted) return;
-      item = await Navigator.of(context).push<VideoItem>(
-        MaterialPageRoute<VideoItem>(
-          builder: (context) => const PreviewVideoPickerPage(),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _picking = false);
-    }
-    if (!mounted || item == null) return;
-    await _selectVideo(item);
-  }
-
-  Future<void> _selectVideo(VideoItem video) async {
-    await _clearSession();
-    if (!mounted) return;
-    setState(() {
-      _video = video;
-      _meta = null;
-      _loadingMeta = true;
-      _sourceBitrate = null;
-      _rates = const [];
-      _segment = null;
-      _durationSeconds = 0;
-    });
-
+  Future<void> _loadVideo() async {
+    final video = widget.video;
     VideoMeta meta;
     try {
       meta = await ref.read(nativeBridgeProvider).videoMetadata(video.path);
@@ -186,13 +143,14 @@ class _PreviewPageState extends ConsumerState<PreviewPage>
     );
   }
 
-  /// Stops playback and discards every generated clip.
+  void _changeVideo() {
+    Navigator.of(context).maybePop();
+  }
+
+  /// Stops any current generation and discards its temporary clips.
   Future<void> _clearSession() async {
     _generating = false;
     _cancelRequested = false;
-    _initializingPlayback = false;
-    final playback = _playback;
-    _playback = null;
     final session = _sessionDir;
     _sessionDir = null;
     for (var i = 0; i < _variantCount; i++) {
@@ -201,17 +159,13 @@ class _PreviewPageState extends ConsumerState<PreviewPage>
       _variantProgress[i] = 0;
     }
     if (mounted) setState(() {});
-    if (playback != null) await playback.close();
     await _files.deleteSession(session);
   }
 
-  Future<void> _onChangeSegment() async {
-    if (_generating || _startingGeneration) return;
-    await _clearSession();
-  }
-
   void _setSegment(PreviewSegment next) {
-    if (_generating || _startingGeneration || next == _segment) return;
+    if (_generating || _startingGeneration || _previewing || next == _segment) {
+      return;
+    }
     final session = _sessionDir;
     _sessionDir = null;
     setState(() {
@@ -235,15 +189,14 @@ class _PreviewPageState extends ConsumerState<PreviewPage>
   }
 
   Future<void> _startGeneration({bool retryFailed = false}) async {
-    if (_generating || _startingGeneration || _loadingMeta) return;
-    final video = _video;
+    if (_generating || _startingGeneration || _previewing || _loadingMeta) {
+      return;
+    }
+    final video = widget.video;
     final meta = _meta;
     final segment = _segment;
     final rates = _rates;
-    if (video == null ||
-        meta == null ||
-        segment == null ||
-        rates.length != _variantCount) {
+    if (meta == null || segment == null || rates.length != _variantCount) {
       return;
     }
     if ((ref.read(activeCountProvider).value ?? 0) > 0) return;
@@ -380,9 +333,12 @@ class _PreviewPageState extends ConsumerState<PreviewPage>
       return;
     }
 
-    setState(() => _generating = false);
     final allReady = _variantPaths.every((path) => path != null);
-    if (allReady) await _openComparison(video, segment, rates);
+    if (allReady) {
+      await _openEffectPage(video, segment, rates, session);
+      return;
+    }
+    setState(() => _generating = false);
   }
 
   Future<PreviewClipResult> _encodeJob(
@@ -444,10 +400,11 @@ class _PreviewPageState extends ConsumerState<PreviewPage>
     }
   }
 
-  Future<void> _openComparison(
+  Future<void> _openEffectPage(
     VideoItem video,
     PreviewSegment segment,
     List<PreviewRate> rates,
+    Directory session,
   ) async {
     final sources = <PreviewPlaybackSource>[
       for (var i = 0; i < rates.length; i++)
@@ -472,44 +429,69 @@ class _PreviewPageState extends ConsumerState<PreviewPage>
     );
     if (!mounted) {
       await playback.close();
+      await _files.deleteSession(session);
       return;
     }
+    final segmentLabel = _segmentLabel(segment);
+    final aspectRatio = _videoAspectRatio;
+    _sessionDir = null;
+
+    // Keep the segment preview paused while the comparison page owns the
+    // generated clips. The comparison page calls back after its cleanup so the
+    // preview controller can be recreated without competing for decoders.
     setState(() {
-      _playback = playback;
-      _initializingPlayback = true;
+      _generating = false;
+      _cancelRequested = false;
+      _previewing = true;
+      for (var i = 0; i < _variantCount; i++) {
+        _variantPaths[i] = null;
+        _variantErrors[i] = null;
+        _variantProgress[i] = 0;
+      }
     });
+
     try {
-      await playback.initialize();
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (context) => PreviewEffectPage(
+            playback: playback,
+            fileStore: _files,
+            sessionDir: session,
+            videoTitle: video.title,
+            segmentLabel: segmentLabel,
+            videoAspectRatio: aspectRatio,
+            onCleanedUp: _onEffectCleanedUp,
+          ),
+        ),
+      );
     } catch (_) {
-      // Individual controller errors are surfaced inside the comparison view.
-    }
-    if (!mounted || _playback != playback) {
+      if (mounted) {
+        setState(() {
+          _previewing = false;
+        });
+      }
       await playback.close();
-      return;
+      await _files.deleteSession(session);
     }
-    setState(() => _initializingPlayback = false);
+  }
+
+  void _onEffectCleanedUp() {
+    if (!mounted) return;
+    setState(() => _previewing = false);
   }
 
   @override
   Widget build(BuildContext context) {
     final activeCount = ref.watch(activeCountProvider).value ?? 0;
-    final video = _video;
     final canChangeVideo =
-        video != null &&
-        !_loadingMeta &&
-        !_generating &&
-        !_startingGeneration &&
-        !_initializingPlayback;
+        !_loadingMeta && !_generating && !_startingGeneration && !_previewing;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('效果预览'),
+        title: const Text('选择片段'),
         actions: [
           if (canChangeVideo)
-            TextButton(
-              onPressed: _picking ? null : _pickVideo,
-              child: const Text('更换视频'),
-            ),
+            TextButton(onPressed: _changeVideo, child: const Text('更换视频')),
         ],
       ),
       body: _buildBody(activeCount),
@@ -517,18 +499,6 @@ class _PreviewPageState extends ConsumerState<PreviewPage>
   }
 
   Widget _buildBody(int activeCount) {
-    final video = _video;
-    if (video == null) {
-      return EmptyState(
-        icon: Icons.video_library_outlined,
-        title: '还没有选择视频',
-        subtitle: '选择一个视频，对比原始与三档码率的预览效果',
-        action: FilledButton(
-          onPressed: _picking ? null : _pickVideo,
-          child: const Text('选择视频'),
-        ),
-      );
-    }
     if (_loadingMeta) {
       return const Center(
         child: Column(
@@ -541,35 +511,15 @@ class _PreviewPageState extends ConsumerState<PreviewPage>
         ),
       );
     }
-    if (_initializingPlayback) {
-      return const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
-            Text('正在准备播放器'),
-          ],
-        ),
-      );
-    }
-    final playback = _playback;
-    if (playback != null) {
-      final segment = _segment;
-      return PreviewComparison(
-        playback: playback,
-        videoTitle: video.title,
-        segmentLabel: segment == null ? '' : _segmentLabel(segment),
-        videoAspectRatio: _videoAspectRatio,
-        onChangeSegment: () => unawaited(_onChangeSegment()),
-      );
-    }
     if (_sourceBitrate == null || _rates.isEmpty) {
       return EmptyState(
         icon: Icons.help_outline,
         title: '无法获取源码率',
         subtitle: '无法估算该视频的初始码率，请选择其他视频',
-        action: FilledButton(onPressed: _pickVideo, child: const Text('更换视频')),
+        action: FilledButton(
+          onPressed: _changeVideo,
+          child: const Text('更换视频'),
+        ),
       );
     }
     final segment = _segment;
@@ -578,29 +528,25 @@ class _PreviewPageState extends ConsumerState<PreviewPage>
         icon: Icons.timer_off_outlined,
         title: '视频时长不足 1 秒',
         subtitle: '请选择时长至少 1 秒的视频',
-        action: FilledButton(onPressed: _pickVideo, child: const Text('更换视频')),
+        action: FilledButton(
+          onPressed: _changeVideo,
+          child: const Text('更换视频'),
+        ),
       );
     }
-    return _segmentView(
-      video: video,
-      segment: segment,
-      rates: _rates,
-      activeCount: activeCount,
-    );
+    return _segmentView(segment: segment, activeCount: activeCount);
   }
 
   Widget _segmentView({
-    required VideoItem video,
     required PreviewSegment segment,
-    required List<PreviewRate> rates,
     required int activeCount,
   }) {
+    final video = widget.video;
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final totalSeconds = _durationSeconds;
     final maxLength = math.min(kPreviewMaxClipSeconds, totalSeconds);
-    final editable =
-        !_generating && !_startingGeneration && !_initializingPlayback;
+    final editable = !_generating && !_startingGeneration && !_previewing;
     final hasResults =
         _generating ||
         _variantPaths.any((path) => path != null) ||
@@ -710,9 +656,9 @@ class _PreviewPageState extends ConsumerState<PreviewPage>
                   ),
                 ),
                 const SizedBox(height: 8),
-                for (var i = 0; i < rates.length; i++)
+                for (var i = 0; i < _rates.length; i++)
                   _RateRow(
-                    rate: rates[i],
+                    rate: _rates[i],
                     path: _variantPaths[i],
                     error: _variantErrors[i],
                     progress: _variantProgress[i],
@@ -747,7 +693,7 @@ class _PreviewPageState extends ConsumerState<PreviewPage>
           ),
         const SizedBox(height: 8),
         Text(
-          '生成的三段临时视频会缓存在应用临时目录，离开页面后自动清理。',
+          '生成的三段临时视频会缓存在应用临时目录，离开效果预览页面后自动清理。',
           style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
         ),
       ],

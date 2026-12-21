@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../core/models/bitrate_bucket.dart';
 import '../about/about_page.dart';
-import '../preview/preview_page.dart';
+import '../preview/preview_video_picker_page.dart';
 import '../trash/trash_page.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
@@ -155,7 +155,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
-                              builder: (context) => const PreviewPage(),
+                              builder: (context) =>
+                                  const PreviewVideoPickerPage(),
                             ),
                           ),
                         ),

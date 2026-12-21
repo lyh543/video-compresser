@@ -6,7 +6,9 @@ import 'package:video_compressor/app/providers.dart';
 import 'package:video_compressor/app/theme.dart';
 import 'package:video_compressor/core/models/video_item.dart';
 import 'package:video_compressor/core/models/video_meta.dart';
-import 'package:video_compressor/features/preview/preview_page.dart';
+import 'package:video_compressor/features/preview/preview_effect_page.dart';
+import 'package:video_compressor/features/preview/preview_segment_page.dart';
+import 'package:video_compressor/features/preview/preview_video_picker_page.dart';
 import 'package:video_compressor/features/preview/preview_segment_picker.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
@@ -74,7 +76,7 @@ Future<void> _dragSegmentHandle(
 }
 
 void main() {
-  testWidgets('pick -> segment -> generate -> compare -> enlarge -> back', (
+  testWidgets('pick video -> segment -> effect -> enlarge -> back chain', (
     tester,
   ) async {
     final platform = FakeVideoPlayerPlatform();
@@ -126,7 +128,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: buildAppTheme(Brightness.light),
-          home: const PreviewPage(),
+          home: const PreviewVideoPickerPage(),
         ),
       ),
     );
@@ -138,6 +140,9 @@ void main() {
     await tester.pump();
     await _pumpUntil(tester, find.text('选择片段'));
     await tester.pumpAndSettle();
+    expect(find.byType(PreviewSegmentPage), findsOneWidget);
+    expect(find.byType(PreviewVideoPickerPage), findsNothing);
+    expect(find.widgetWithText(AppBar, '选择片段'), findsOneWidget);
 
     expect(find.text('5 秒'), findsOneWidget);
     expect(find.byKey(const ValueKey('preview-segment-play')), findsOneWidget);
@@ -169,6 +174,8 @@ void main() {
     await _tapVisible(tester, find.text('生成预览'));
     await _pumpUntil(tester, find.text(_clipLabels.last));
 
+    expect(find.byType(PreviewEffectPage), findsOneWidget);
+    expect(find.widgetWithText(AppBar, '效果预览'), findsOneWidget);
     expect(encoder.jobs, hasLength(3));
     expect(encoder.jobs.map((job) => job.targetBitrate), [
       3000000,
@@ -228,6 +235,21 @@ void main() {
     await tester.pump();
     await _pumpUntil(tester, find.byTooltip('播放'));
     expect(platform.playingPlayers, isEmpty);
+    await tester.pumpAndSettle();
+
+    // Back from the effect page returns to the segment page.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(PreviewEffectPage), findsNothing);
+    expect(find.byType(PreviewSegmentPage), findsOneWidget);
+    expect(find.widgetWithText(AppBar, '选择片段'), findsOneWidget);
+
+    // Back from the segment page returns to the video picker.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(PreviewSegmentPage), findsNothing);
+    expect(find.byType(PreviewVideoPickerPage), findsOneWidget);
+    expect(find.widgetWithText(AppBar, '选择视频'), findsOneWidget);
   });
 
   testWidgets(
@@ -292,7 +314,7 @@ void main() {
           ],
           child: MaterialApp(
             theme: buildAppTheme(Brightness.light),
-            home: const PreviewPage(),
+            home: const PreviewVideoPickerPage(),
           ),
         ),
       );
@@ -304,6 +326,9 @@ void main() {
       await tester.pump();
       await _pumpUntil(tester, find.text('选择片段'));
       await tester.pumpAndSettle();
+      expect(find.byType(PreviewSegmentPage), findsOneWidget);
+      expect(find.byType(PreviewVideoPickerPage), findsNothing);
+      expect(find.widgetWithText(AppBar, '选择片段'), findsOneWidget);
 
       expect(
         orientationCalls.any(
@@ -386,7 +411,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: buildAppTheme(Brightness.light),
-          home: const PreviewPage(),
+          home: const PreviewVideoPickerPage(),
         ),
       ),
     );
@@ -398,6 +423,9 @@ void main() {
     await tester.pump();
     await _pumpUntil(tester, find.text('选择片段'));
     await tester.pumpAndSettle();
+    expect(find.byType(PreviewSegmentPage), findsOneWidget);
+    expect(find.byType(PreviewVideoPickerPage), findsNothing);
+    expect(find.widgetWithText(AppBar, '选择片段'), findsOneWidget);
 
     await _tapVisible(tester, find.text('生成预览'));
     await _pumpUntil(tester, find.text('模拟编码失败'));
@@ -407,6 +435,8 @@ void main() {
 
     await _tapVisible(tester, find.text('重试失败项 (1)'));
     await _pumpUntil(tester, find.text(_clipLabels.last));
+    expect(find.byType(PreviewEffectPage), findsOneWidget);
+    expect(find.widgetWithText(AppBar, '效果预览'), findsOneWidget);
 
     expect(encoder.jobs, hasLength(4));
     expect(encoder.jobs.last.targetBitrate, 3000000);
