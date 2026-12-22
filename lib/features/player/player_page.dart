@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../core/platform/video_view.dart';
+
 class PlayerPage extends StatefulWidget {
   const PlayerPage({super.key, required this.path, required this.title});
 
@@ -28,6 +30,7 @@ class _PlayerPageState extends State<PlayerPage> {
   Future<void> _init() async {
     final controller = VideoPlayerController.file(
       File(widget.path),
+      viewType: kInAppVideoViewType,
       videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false),
     );
     _controller = controller;

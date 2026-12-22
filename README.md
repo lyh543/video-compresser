@@ -73,6 +73,7 @@ flutter test
 
 - 转码只改变码率，**不改变分辨率**。硬件路径使用 MediaCodec surface 零拷贝，先编码为 MPEG-TS，再用无损 stream-copy 封装为 MP4，避开 FFmpeg MediaCodec 直出 MP4 时部分厂商编码器丢失周期 IRAP 的问题；没有可用的硬件 HEVC 编解码器时，自动改用 FFmpeg 软件解码 + x265 编码并直接输出 MP4，状态页常驻提示，速度较慢。
 - 旋转视频的显示矩阵在最终 stream-copy 封装时回写，保持与源视频一致。
+- 应用内播放器使用 Android 平台视图（SurfaceView）播放。Android 10+ 的 Flutter 纹理视图由 ImageReader 承载，不会应用解码器的裁剪矩形，编码器为对齐补齐的像素（如 1920x1080 编为 1920x1088）会显示成一条绿边；平台视图由系统应用裁剪，与其它播放器显示一致。
 - 前台服务与唤醒锁由 `ConversionService` 持有；通知进度由 FFmpeg 的 statistics 回调驱动。
 - 临时文件位于应用外部存储目录，与原视频同卷，提交时通过 rename 原子替换。
 - 媒体移动/写回依赖「所有文件访问」(MANAGE_EXTERNAL_STORAGE)，适用于侧载分发。

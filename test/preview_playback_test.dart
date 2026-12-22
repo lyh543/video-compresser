@@ -73,6 +73,15 @@ void main() {
             isTrue,
             reason: 'all four players must ignore audio focus so they can play together',
           );
+          expect(
+            platform.players.values.every(
+              (player) => player.viewType == VideoViewType.platformView,
+            ),
+            isTrue,
+            reason:
+                'the texture view ignores the decoder crop and shows encoder '
+                'padding as a green edge; the platform view applies the crop',
+          );
           expect(playback.isReady(3), isTrue);
           expect(playback.audioSource, 3);
 

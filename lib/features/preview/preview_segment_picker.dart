@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/models/video_item.dart';
+import '../../core/platform/video_view.dart';
 import '../../core/preview/preview_plan.dart';
 import '../../core/utils/format.dart';
 
@@ -99,6 +100,7 @@ class _PreviewSegmentPickerState extends State<PreviewSegmentPicker> {
     final token = ++_controllerToken;
     final controller = VideoPlayerController.file(
       File(widget.video.path),
+      viewType: kInAppVideoViewType,
       videoPlayerOptions: VideoPlayerOptions(mixWithOthers: false),
     );
     _controller = controller;

@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../core/platform/video_view.dart';
+
 /// One of the four videos shown in the comparison grid.
 class PreviewPlaybackSource {
   const PreviewPlaybackSource({
@@ -112,6 +114,7 @@ class PreviewPlaybackController extends ChangeNotifier {
     final source = sources[index];
     final controller = VideoPlayerController.file(
       File(source.path),
+      viewType: kInAppVideoViewType,
       // Each ExoPlayer requests audio focus by default. With four players the
       // last one to start steals focus and the others are paused by Android.
       // Only one controller is unmuted, so the players may all mix safely.

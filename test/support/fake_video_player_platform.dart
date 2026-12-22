@@ -4,11 +4,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 class FakeVideoPlayer {
-  FakeVideoPlayer(this.id, this.dataSource, this.videoPlayerOptions);
+  FakeVideoPlayer(
+    this.id,
+    this.dataSource,
+    this.videoPlayerOptions,
+    this.viewType,
+  );
 
   final int id;
   final DataSource dataSource;
   final VideoPlayerOptions? videoPlayerOptions;
+  final VideoViewType viewType;
   Duration duration = const Duration(seconds: 10);
   Duration position = Duration.zero;
   double volume = 1;
@@ -48,6 +54,7 @@ class FakeVideoPlayerPlatform extends VideoPlayerPlatform {
       id,
       options.dataSource,
       options.videoPlayerOptions,
+      options.viewType,
     );
     player.duration = duration;
     players[id] = player;
