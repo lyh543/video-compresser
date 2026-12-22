@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/utils/format.dart';
 import 'preview_playback.dart';
+
+const double kPreviewLandscapeSidebarFraction = 0.25;
 
 String _heroTag(int index) => 'preview-video-$index';
 
@@ -258,7 +261,13 @@ class PreviewEnlargedPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ratio = videoAspectRatio > 0 ? videoAspectRatio : 16 / 9;
+    if (MediaQuery.orientationOf(context) == Orientation.landscape) {
+      return _buildLandscape(context);
+    }
+    return _buildPortrait(context);
+  }
+
+  Widget _buildPortrait(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
@@ -279,30 +288,113 @@ class PreviewEnlargedPage extends StatelessWidget {
       ),
       body: Column(
         children: [
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final width = math.min(
-                  constraints.maxWidth,
-                  constraints.maxHeight * ratio,
-                );
-                final height = width / ratio;
-                return Center(
-                  child: SizedBox(
-                    width: width,
-                    height: height,
-                    child: Hero(
-                      tag: _heroTag(index),
-                      child: _VideoFrame(playback: playback, index: index),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
+          Expanded(child: _buildVideo(context)),
           PreviewControls(playback: playback),
         ],
       ),
+    );
+  }
+
+  /// Enlarged preview uses the same left/right split as the four-way page:
+  /// title and controls on the left, the video on the right.
+  Widget _buildLandscape(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    key: const ValueKey('preview-enlarged-side-panel'),
+                    width:
+                        constraints.maxWidth * kPreviewLandscapeSidebarFraction,
+                    child: _buildSidePanel(context),
+                  ),
+                  Expanded(
+                    child: Container(
+                      key: const ValueKey('preview-enlarged-video-area'),
+                      padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+                      child: _buildVideo(context),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSidePanel(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              IconButton(
+                tooltip: '返回四格',
+                icon: const Icon(Icons.arrow_back, color: Colors.white),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 40,
+                  height: 40,
+                ),
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  _labelFor(playback, index),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          const Text(
+            '点击返回按钮回到四宫格',
+            style: TextStyle(color: Colors.white54, fontSize: 11),
+          ),
+          const Spacer(),
+          PreviewControls(playback: playback, compact: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVideo(BuildContext context) {
+    final ratio = videoAspectRatio > 0 ? videoAspectRatio : 16 / 9;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = math.min(
+          constraints.maxWidth,
+          constraints.maxHeight * ratio,
+        );
+        final height = width / ratio;
+        return Center(
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: Hero(
+              tag: _heroTag(index),
+              child: _VideoFrame(playback: playback, index: index),
+            ),
+          ),
+        );
+      },
     );
   }
 }

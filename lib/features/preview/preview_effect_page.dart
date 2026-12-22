@@ -194,7 +194,9 @@ class _PreviewEffectPageState extends State<PreviewEffectPage>
                   children: [
                     SizedBox(
                       key: const ValueKey('preview-side-panel'),
-                      width: constraints.maxWidth * 0.25,
+                      width:
+                          constraints.maxWidth *
+                          kPreviewLandscapeSidebarFraction,
                       child: _buildLandscapeSidePanel(),
                     ),
                     Expanded(

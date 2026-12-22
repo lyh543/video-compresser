@@ -243,6 +243,42 @@ void main() {
     expect(_tile(1), findsNothing);
     expect(platform.playingPlayers, hasLength(4));
 
+    final enlargedSide = find.byKey(
+      const ValueKey('preview-enlarged-side-panel'),
+    );
+    final enlargedVideo = find.byKey(
+      const ValueKey('preview-enlarged-video-area'),
+    );
+    expect(enlargedSide, findsOneWidget);
+    expect(enlargedVideo, findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
+    expect(
+      find.descendant(of: enlargedSide, matching: find.text(_clipLabels[0])),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: enlargedSide, matching: find.byType(Slider)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: enlargedSide, matching: find.byTooltip('返回四格')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: enlargedVideo, matching: find.byType(Hero)),
+      findsOneWidget,
+    );
+    final enlargedSideWidth = tester.getSize(enlargedSide).width;
+    final enlargedVideoWidth = tester.getSize(enlargedVideo).width;
+    expect(
+      enlargedSideWidth / (enlargedSideWidth + enlargedVideoWidth),
+      closeTo(0.25, 0.001),
+    );
+    expect(
+      enlargedVideoWidth / (enlargedSideWidth + enlargedVideoWidth),
+      closeTo(0.75, 0.001),
+    );
+
     await tester.binding.handlePopRoute();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
