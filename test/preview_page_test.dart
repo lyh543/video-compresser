@@ -237,7 +237,14 @@ void main() {
     expect(platform.playingPlayers, isEmpty);
     await tester.pumpAndSettle();
 
-    // Back from the effect page returns to the segment page.
+    // The first back on the effect page only asks for confirmation.
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(PreviewEffectPage), findsOneWidget);
+    expect(find.text('再按一次返回上个页面'), findsOneWidget);
+
+    // The second back returns to the segment page.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(PreviewEffectPage), findsNothing);

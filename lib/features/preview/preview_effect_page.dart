@@ -38,8 +38,37 @@ class PreviewEffectPage extends StatefulWidget {
 
 class _PreviewEffectPageState extends State<PreviewEffectPage>
     with WidgetsBindingObserver {
+  static const _doubleBackWindow = Duration(seconds: 2);
+
   bool _loading = true;
   String? _error;
+  DateTime? _lastBackAt;
+
+  /// The effect page requires a second back within a short window. This gives
+  /// the user a chance to cancel accidentally leaving the comparison.
+  void _handleBack() {
+    final now = DateTime.now();
+    final last = _lastBackAt;
+    if (last == null || now.difference(last) > _doubleBackWindow) {
+      _lastBackAt = now;
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('再按一次返回上个页面'),
+          duration: _doubleBackWindow,
+        ),
+      );
+      return;
+    }
+    _leave();
+  }
+
+  void _leave() {
+    _lastBackAt = null;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    Navigator.of(context).pop();
+  }
 
   @override
   void initState() {
@@ -94,36 +123,48 @@ class _PreviewEffectPageState extends State<PreviewEffectPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBack();
+      },
+      child: Scaffold(
         backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        title: const Text('效果预览'),
-      ),
-      body: _loading
-          ? const Center(
-              child: CircularProgressIndicator(color: Colors.white70),
-            )
-          : _error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  _error!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white70),
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          leading: IconButton(
+            tooltip: '返回',
+            icon: const Icon(Icons.arrow_back),
+            onPressed: _handleBack,
+          ),
+          title: const Text('效果预览'),
+        ),
+        body: _loading
+            ? const Center(
+                child: CircularProgressIndicator(color: Colors.white70),
+              )
+            : _error != null
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70),
+                  ),
                 ),
+              )
+            : PreviewComparison(
+                playback: widget.playback,
+                videoTitle: widget.videoTitle,
+                segmentLabel: widget.segmentLabel,
+                videoAspectRatio: widget.videoAspectRatio,
+                onChangeSegment: _leave,
               ),
-            )
-          : PreviewComparison(
-              playback: widget.playback,
-              videoTitle: widget.videoTitle,
-              segmentLabel: widget.segmentLabel,
-              videoAspectRatio: widget.videoAspectRatio,
-              onChangeSegment: () => Navigator.of(context).maybePop(),
-            ),
+      ),
     );
   }
 }
