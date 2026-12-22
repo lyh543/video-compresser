@@ -1,6 +1,9 @@
 package com.videocompressor.video_compressor
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ComponentName
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Intent
@@ -11,11 +14,16 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.media.MediaScannerConnection
+import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.provider.DocumentsContract
 import android.provider.MediaStore
+import android.webkit.MimeTypeMap
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -82,6 +90,35 @@ class MainActivity : FlutterActivity() {
                         }
                         refreshMedia(path)
                         result.success(true)
+                    }
+
+                    "openWith" -> {
+                        val path = call.argument<String>("path")
+                        if (path.isNullOrEmpty()) {
+                            result.error("bad_args", "path is required", null)
+                            return@setMethodCallHandler
+                        }
+                        result.success(openWith(path))
+                    }
+
+                    "openDirectory" -> {
+                        val path = call.argument<String>("path")
+                        if (path.isNullOrEmpty()) {
+                            result.error("bad_args", "path is required", null)
+                            return@setMethodCallHandler
+                        }
+                        result.success(openDirectory(path))
+                    }
+
+                    "shareVideos" -> {
+                        val paths = call.argument<List<*>>("paths")
+                            ?.filterIsInstance<String>()
+                            ?: emptyList()
+                        if (paths.isEmpty()) {
+                            result.error("bad_args", "paths is required", null)
+                            return@setMethodCallHandler
+                        }
+                        result.success(shareVideos(paths))
                     }
 
                     "startService" -> {
@@ -176,6 +213,187 @@ class MainActivity : FlutterActivity() {
             this,
             Manifest.permission.POST_NOTIFICATIONS,
         ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun fileProviderUri(file: File): Uri? {
+        return try {
+            FileProvider.getUriForFile(
+                this,
+                "${applicationContext.packageName}.fileprovider",
+                file,
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun mimeTypeFor(file: File): String {
+        val extension = file.extension.lowercase()
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+            ?: "video/*"
+    }
+
+    private fun openWith(path: String): Boolean {
+        val file = File(path)
+        if (!file.isFile) return false
+        val uri = fileProviderUri(file) ?: return false
+        val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mimeTypeFor(file))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newUri(contentResolver, file.name, uri)
+        }
+        if (viewIntent.resolveActivity(packageManager) == null) return false
+        val chooser = Intent.createChooser(viewIntent, "打开方式").apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        return try {
+            startActivity(chooser)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun openDirectory(path: String): Boolean {
+        val directory = File(path).parentFile
+        if (directory == null || !directory.isDirectory) return false
+        val uri = documentUriFor(directory) ?: return false
+        val intents = listOf(
+            Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
+            },
+            Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "resource/folder")
+            },
+        )
+        // DocumentsUI understands the document URI and lands in the exact
+        // folder. Third-party file managers may claim the same intent but
+        // ignore the path (Solid Explorer opens its own start page), so try
+        // the system file manager first and fall back to any handler.
+        for (intent in intents) {
+            val documentsUi = documentsUiIntentFor(intent) ?: continue
+            try {
+                startActivity(documentsUi)
+                return true
+            } catch (_: Exception) {
+                // Try the next candidate.
+            }
+        }
+        for (intent in intents) {
+            if (intent.resolveActivity(packageManager) == null) continue
+            try {
+                startActivity(intent)
+                return true
+            } catch (_: Exception) {
+                // Try the next MIME type.
+            }
+        }
+        return false
+    }
+
+    private fun documentsUiIntentFor(intent: Intent): Intent? {
+        val handlers = packageManager.queryIntentActivities(
+            intent,
+            PackageManager.MATCH_DEFAULT_ONLY,
+        )
+        val handler = handlers.firstOrNull { info ->
+            val packageName = info.activityInfo.packageName.lowercase()
+            packageName.contains("documentsui")
+        } ?: return null
+        val target = Intent(intent).apply {
+            component = ComponentName(
+                handler.activityInfo.packageName,
+                handler.activityInfo.name,
+            )
+        }
+        return target
+    }
+
+    /**
+     * Maps a folder under external storage to the document URI served by
+     * Android's external storage DocumentsProvider, which is what the system
+     * file manager accepts when asked to open a directory.
+     */
+    private fun documentUriFor(directory: File): Uri? {
+        val path = try {
+            directory.canonicalPath
+        } catch (_: Exception) {
+            directory.absolutePath
+        }
+        val primary = Environment.getExternalStorageDirectory().absolutePath
+        val volumeId: String
+        val relative: String
+        when {
+            path == primary -> {
+                volumeId = "primary"
+                relative = ""
+            }
+
+            path.startsWith("$primary${File.separator}") -> {
+                volumeId = "primary"
+                relative = path.substring(primary.length + 1)
+            }
+
+            path.startsWith("/storage/") -> {
+                val rest = path.removePrefix("/storage/")
+                val slash = rest.indexOf('/')
+                if (slash <= 0) return null
+                val volume = rest.substring(0, slash)
+                if (volume == "emulated" || volume == "self") return null
+                volumeId = volume
+                relative = rest.substring(slash + 1)
+            }
+
+            else -> return null
+        }
+        val documentId = if (relative.isEmpty()) volumeId else "$volumeId:$relative"
+        return try {
+            DocumentsContract.buildDocumentUri(
+                "com.android.externalstorage.documents",
+                documentId,
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun shareVideos(paths: List<String>): Boolean {
+        val files = paths.map(::File).filter { it.isFile }
+        if (files.isEmpty()) return false
+        val uris = files.mapNotNull(::fileProviderUri)
+        if (uris.isEmpty()) return false
+        val mimeTypes = files.map(::mimeTypeFor).toSet()
+        val mimeType = if (mimeTypes.size == 1) mimeTypes.first() else "video/*"
+        val clip = ClipData.newUri(contentResolver, "video", uris.first())
+        for (index in 1 until uris.size) {
+            clip.addItem(ClipData.Item(uris[index]))
+        }
+        val shareIntent = if (uris.size == 1) {
+            Intent(Intent.ACTION_SEND).apply {
+                type = mimeType
+                putExtra(Intent.EXTRA_STREAM, uris.first())
+            }
+        } else {
+            Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                type = mimeType
+                putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+            }
+        }
+        shareIntent.clipData = clip
+        shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val chooser = Intent.createChooser(shareIntent, "分享").apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        return try {
+            startActivity(chooser)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun startConversionService(title: String, text: String, progress: Int) {

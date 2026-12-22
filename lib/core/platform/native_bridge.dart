@@ -41,6 +41,42 @@ class NativeBridge {
     }
   }
 
+  /// Asks the system for an app that can open the video. Returns false when
+  /// the video is missing or no app can handle it.
+  Future<bool> openWith(String path) async {
+    try {
+      return await _channel.invokeMethod<bool>('openWith', {'path': path}) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Opens the folder containing the video in the system file manager.
+  Future<bool> openDirectory(String path) async {
+    try {
+      return await _channel.invokeMethod<bool>('openDirectory', {
+            'path': path,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Shares one or more videos through the system share sheet.
+  Future<bool> shareVideos(List<String> paths) async {
+    if (paths.isEmpty) return false;
+    try {
+      return await _channel.invokeMethod<bool>('shareVideos', {
+            'paths': paths,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> startConversionService({
     required String title,
     required String text,

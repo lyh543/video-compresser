@@ -15,14 +15,16 @@ import '../../widgets/video_thumbnail.dart';
 import '../convert/convert_sheet.dart';
 import '../player/player_page.dart';
 
+enum _SelectionMenuAction { openWith, openDirectory, selectAll }
+
 class LibraryPage extends ConsumerStatefulWidget {
   const LibraryPage({super.key});
 
   @override
-  ConsumerState<LibraryPage> createState() => _LibraryPageState();
+  ConsumerState<LibraryPage> createState() => LibraryPageState();
 }
 
-class _LibraryPageState extends ConsumerState<LibraryPage>
+class LibraryPageState extends ConsumerState<LibraryPage>
     with WidgetsBindingObserver {
   final ScrollController _scrollController = ScrollController();
 
@@ -250,6 +252,13 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
     });
   }
 
+  /// Exits selection mode for a back gesture. Returns whether it was active.
+  bool exitSelectionIfActive() {
+    if (!_selectionMode) return false;
+    _exitSelection();
+    return true;
+  }
+
   List<VideoItem> get _selectedItems =>
       _items.where((e) => _selected.contains(e.id)).toList();
 
@@ -473,6 +482,65 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
     );
   }
 
+  Future<void> _shareSelected() async {
+    final items = _selectedItems;
+    final paths = items
+        .map((item) => item.path)
+        .where((path) => path.isNotEmpty)
+        .toList();
+    if (paths.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('无法读取视频文件')));
+      return;
+    }
+    final shared = await ref.read(nativeBridgeProvider).shareVideos(paths);
+    if (!mounted || shared) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('没有可用于分享的应用')));
+  }
+
+  Future<void> _openWithSelected() async {
+    final item = _singleSelectedItem;
+    if (item == null) return;
+    if (item.path.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('无法读取视频文件')));
+      return;
+    }
+    final opened = await ref.read(nativeBridgeProvider).openWith(item.path);
+    if (!mounted || opened) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('没有可用于打开该视频的应用')));
+  }
+
+  Future<void> _openDirectorySelected() async {
+    final item = _singleSelectedItem;
+    if (item == null) return;
+    if (item.path.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('无法读取视频文件')));
+      return;
+    }
+    final opened = await ref
+        .read(nativeBridgeProvider)
+        .openDirectory(item.path);
+    if (!mounted || opened) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('无法打开视频所在目录')));
+  }
+
+  VideoItem? get _singleSelectedItem {
+    final items = _selectedItems;
+    return items.length == 1 ? items.first : null;
+  }
+
+  void _selectAll() {
+    setState(() {
+      _selected.addAll(_items.map((e) => e.id));
+      _selectionMode = _selected.isNotEmpty;
+    });
+  }
+
   void _play(VideoItem item) {
     if (item.path.isEmpty) {
       ScaffoldMessenger.of(context)
@@ -515,18 +583,56 @@ class _LibraryPageState extends ConsumerState<LibraryPage>
                   icon: const Icon(Icons.info_outline),
                 ),
                 IconButton(
-                  tooltip: '全选',
-                  onPressed: () {
-                    setState(() {
-                      _selected.addAll(_items.map((e) => e.id));
-                    });
-                  },
-                  icon: const Icon(Icons.select_all),
+                  tooltip: '分享',
+                  onPressed: _selected.isNotEmpty ? _shareSelected : null,
+                  icon: const Icon(Icons.share_outlined),
                 ),
                 IconButton(
                   tooltip: '删除',
                   onPressed: _deleteSelected,
                   icon: const Icon(Icons.delete_outline),
+                ),
+                PopupMenuButton<_SelectionMenuAction>(
+                  tooltip: '更多',
+                  icon: const Icon(Icons.more_vert),
+                  onSelected: (action) {
+                    switch (action) {
+                      case _SelectionMenuAction.openWith:
+                        unawaited(_openWithSelected());
+                      case _SelectionMenuAction.openDirectory:
+                        unawaited(_openDirectorySelected());
+                      case _SelectionMenuAction.selectAll:
+                        _selectAll();
+                    }
+                  },
+                  itemBuilder: (context) {
+                    final single = _singleSelectedItem;
+                    return [
+                      PopupMenuItem<_SelectionMenuAction>(
+                        value: _SelectionMenuAction.openWith,
+                        enabled: single != null,
+                        child: const _SelectionMenuItem(
+                          icon: Icons.open_in_new,
+                          label: '打开方式',
+                        ),
+                      ),
+                      PopupMenuItem<_SelectionMenuAction>(
+                        value: _SelectionMenuAction.openDirectory,
+                        enabled: single != null,
+                        child: const _SelectionMenuItem(
+                          icon: Icons.folder_open_outlined,
+                          label: '打开目录',
+                        ),
+                      ),
+                      const PopupMenuItem<_SelectionMenuAction>(
+                        value: _SelectionMenuAction.selectAll,
+                        child: _SelectionMenuItem(
+                          icon: Icons.select_all,
+                          label: '全选',
+                        ),
+                      ),
+                    ];
+                  },
                 ),
               ],
             )
@@ -773,6 +879,20 @@ class _VideoTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _SelectionMenuItem extends StatelessWidget {
+  const _SelectionMenuItem({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [Icon(icon, size: 20), const SizedBox(width: 12), Text(label)],
     );
   }
 }

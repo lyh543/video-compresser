@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Videos can live on any external volume, so expose the files the app
+         reads through its internal FileProvider. URIs are granted read-only
+         to the app the user picks in the system chooser. -->
+    <root-path name="root" path="." />
+</paths>

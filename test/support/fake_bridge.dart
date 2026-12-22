@@ -9,6 +9,12 @@ class FakeNativeBridge extends NativeBridge {
   final List<String> started = [];
   final List<Map<String, Object?>> updates = [];
   final List<String> stopped = [];
+  final List<String> openedWith = [];
+  final List<String> openedDirectories = [];
+  final List<List<String>> shared = [];
+  bool openWithSucceeds = true;
+  bool openDirectorySucceeds = true;
+  bool shareSucceeds = true;
   Uint8List? thumbnail = Uint8List.fromList([1, 2, 3]);
   VideoCodecSupport codecSupport = VideoCodecSupport.hardware;
   VideoMeta metadata = const VideoMeta(
@@ -31,6 +37,24 @@ class FakeNativeBridge extends NativeBridge {
   @override
   Future<void> refreshMedia(String path) async {
     refreshed.add(path);
+  }
+
+  @override
+  Future<bool> openWith(String path) async {
+    openedWith.add(path);
+    return openWithSucceeds;
+  }
+
+  @override
+  Future<bool> openDirectory(String path) async {
+    openedDirectories.add(path);
+    return openDirectorySucceeds;
+  }
+
+  @override
+  Future<bool> shareVideos(List<String> paths) async {
+    shared.add(List<String>.of(paths));
+    return shareSucceeds;
   }
 
   @override

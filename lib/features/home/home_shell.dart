@@ -16,6 +16,7 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> {
+  final GlobalKey<LibraryPageState> _libraryKey = GlobalKey<LibraryPageState>();
   DateTime? _lastBackAt;
 
   @override
@@ -48,7 +49,11 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       child: Scaffold(
         body: IndexedStack(
           index: index,
-          children: const [LibraryPage(), StatusPage(), SettingsPage()],
+          children: [
+            LibraryPage(key: _libraryKey),
+            const StatusPage(),
+            const SettingsPage(),
+          ],
         ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: index,
@@ -88,6 +93,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   }
 
   void _handleBack() {
+    if (ref.read(homeTabProvider) == 0 &&
+        (_libraryKey.currentState?.exitSelectionIfActive() ?? false)) {
+      // A back gesture only leaves multi-select; the next one asks to exit.
+      _lastBackAt = null;
+      return;
+    }
     final now = DateTime.now();
     final last = _lastBackAt;
     if (last == null || now.difference(last) > const Duration(seconds: 2)) {
