@@ -27,14 +27,12 @@ class PreviewComparison extends StatelessWidget {
     required this.videoTitle,
     required this.segmentLabel,
     required this.videoAspectRatio,
-    required this.onChangeSegment,
   });
 
   final PreviewPlaybackController playback;
   final String videoTitle;
   final String segmentLabel;
   final double videoAspectRatio;
-  final VoidCallback onChangeSegment;
 
   @override
   Widget build(BuildContext context) {
@@ -43,11 +41,7 @@ class PreviewComparison extends StatelessWidget {
       color: Colors.black,
       child: Column(
         children: [
-          PreviewHeader(
-            videoTitle: videoTitle,
-            segmentLabel: segmentLabel,
-            onChangeSegment: onChangeSegment,
-          ),
+          PreviewHeader(videoTitle: videoTitle, segmentLabel: segmentLabel),
           Expanded(
             child: PreviewGrid(
               playback: playback,
@@ -70,13 +64,11 @@ class PreviewHeader extends StatelessWidget {
     super.key,
     required this.videoTitle,
     required this.segmentLabel,
-    required this.onChangeSegment,
     this.compact = false,
   });
 
   final String videoTitle;
   final String segmentLabel;
-  final VoidCallback onChangeSegment;
   final bool compact;
 
   @override
@@ -106,51 +98,28 @@ class PreviewHeader extends StatelessWidget {
             '点击任意视频可放大',
             style: TextStyle(color: Colors.white54, fontSize: 11),
           ),
-          const SizedBox(height: 2),
-          TextButton(
-            onPressed: onChangeSegment,
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.white,
-              padding: EdgeInsets.zero,
-              minimumSize: const Size(0, 28),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              visualDensity: VisualDensity.compact,
-            ),
-            child: const Text('更改片段'),
-          ),
         ],
       );
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  videoTitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '片段 $segmentLabel · 点击任意视频可放大',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-              ],
+          Text(
+            videoTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w500,
             ),
           ),
-          TextButton(
-            onPressed: onChangeSegment,
-            style: TextButton.styleFrom(foregroundColor: Colors.white),
-            child: const Text('更改片段'),
+          const SizedBox(height: 2),
+          Text(
+            '片段 $segmentLabel · 点击任意视频可放大',
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
           ),
         ],
       ),

@@ -170,7 +170,6 @@ class _PreviewEffectPageState extends State<PreviewEffectPage>
               videoTitle: widget.videoTitle,
               segmentLabel: widget.segmentLabel,
               videoAspectRatio: widget.videoAspectRatio,
-              onChangeSegment: _leave,
             ),
     );
   }
@@ -280,7 +279,6 @@ class _PreviewEffectPageState extends State<PreviewEffectPage>
               child: PreviewHeader(
                 videoTitle: widget.videoTitle,
                 segmentLabel: widget.segmentLabel,
-                onChangeSegment: _leave,
                 compact: true,
               ),
             ),

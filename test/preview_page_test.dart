@@ -182,6 +182,7 @@ void main() {
     expect(sidePanel, findsOneWidget);
     expect(gridArea, findsOneWidget);
     expect(find.byType(AppBar), findsNothing);
+    expect(find.text('更改片段'), findsNothing);
     expect(
       find.descendant(of: sidePanel, matching: find.text('效果预览')),
       findsOneWidget,
@@ -418,6 +419,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('preview-side-panel')), findsNothing);
       expect(find.widgetWithText(AppBar, '效果预览'), findsOneWidget);
+      expect(find.text('更改片段'), findsNothing);
       for (var i = 0; i < 4; i++) {
         final size = tester.getSize(_tile(i));
         expect(
