@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/preview/preview_file_store.dart';
@@ -123,47 +124,167 @@ class _PreviewEffectPageState extends State<PreviewEffectPage>
 
   @override
   Widget build(BuildContext context) {
+    final landscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         _handleBack();
       },
+      child: landscape ? _buildLandscape() : _buildPortrait(),
+    );
+  }
+
+  Widget _buildPortrait() {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        leading: IconButton(
+          tooltip: '返回',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: _handleBack,
+        ),
+        title: const Text('效果预览'),
+      ),
+      body: _loading
+          ? const Center(
+              child: CircularProgressIndicator(color: Colors.white70),
+            )
+          : _error != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70),
+                ),
+              ),
+            )
+          : PreviewComparison(
+              playback: widget.playback,
+              videoTitle: widget.videoTitle,
+              segmentLabel: widget.segmentLabel,
+              videoAspectRatio: widget.videoAspectRatio,
+              onChangeSegment: _leave,
+            ),
+    );
+  }
+
+  /// Landscape uses the full height for the video grid: the page title, back
+  /// button, video information and playback controls all live in a 25% left
+  /// panel, and the four previews occupy the remaining 75%.
+  Widget _buildLandscape() {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: Colors.black,
-        appBar: AppBar(
-          backgroundColor: Colors.black,
-          foregroundColor: Colors.white,
-          surfaceTintColor: Colors.transparent,
-          leading: IconButton(
-            tooltip: '返回',
-            icon: const Icon(Icons.arrow_back),
-            onPressed: _handleBack,
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return ColoredBox(
+                key: const ValueKey('preview-comparison'),
+                color: Colors.black,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      key: const ValueKey('preview-side-panel'),
+                      width: constraints.maxWidth * 0.25,
+                      child: _buildLandscapeSidePanel(),
+                    ),
+                    Expanded(
+                      child: Container(
+                        key: const ValueKey('preview-grid-area'),
+                        padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
+                        child: _buildLandscapeBody(),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
-          title: const Text('效果预览'),
         ),
-        body: _loading
-            ? const Center(
-                child: CircularProgressIndicator(color: Colors.white70),
-              )
-            : _error != null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white70),
+      ),
+    );
+  }
+
+  Widget _buildLandscapeBody() {
+    if (_loading) {
+      return const Center(
+        child: CircularProgressIndicator(color: Colors.white70),
+      );
+    }
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            _error!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white70),
+          ),
+        ),
+      );
+    }
+    return PreviewGrid(
+      playback: widget.playback,
+      videoAspectRatio: widget.videoAspectRatio,
+    );
+  }
+
+  Widget _buildLandscapeSidePanel() {
+    final loaded = !_loading && _error == null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              IconButton(
+                tooltip: '返回',
+                icon: const Icon(Icons.arrow_back, color: Colors.white),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 40,
+                  height: 40,
+                ),
+                onPressed: _handleBack,
+              ),
+              const SizedBox(width: 4),
+              const Expanded(
+                child: Text(
+                  '效果预览',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-              )
-            : PreviewComparison(
-                playback: widget.playback,
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Expanded(
+            child: SingleChildScrollView(
+              child: PreviewHeader(
                 videoTitle: widget.videoTitle,
                 segmentLabel: widget.segmentLabel,
-                videoAspectRatio: widget.videoAspectRatio,
                 onChangeSegment: _leave,
+                compact: true,
               ),
+            ),
+          ),
+          if (loaded) PreviewControls(playback: widget.playback, compact: true),
+        ],
       ),
     );
   }

@@ -174,8 +174,30 @@ void main() {
     await _tapVisible(tester, find.text('生成预览'));
     await _pumpUntil(tester, find.text(_clipLabels.last));
 
+    await tester.pumpAndSettle();
     expect(find.byType(PreviewEffectPage), findsOneWidget);
-    expect(find.widgetWithText(AppBar, '效果预览'), findsOneWidget);
+
+    final sidePanel = find.byKey(const ValueKey('preview-side-panel'));
+    final gridArea = find.byKey(const ValueKey('preview-grid-area'));
+    expect(sidePanel, findsOneWidget);
+    expect(gridArea, findsOneWidget);
+    expect(find.byType(AppBar), findsNothing);
+    expect(
+      find.descendant(of: sidePanel, matching: find.text('效果预览')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: sidePanel, matching: find.byType(Slider)),
+      findsOneWidget,
+    );
+    for (var i = 0; i < 4; i++) {
+      expect(find.descendant(of: gridArea, matching: _tile(i)), findsOneWidget);
+    }
+    final sideWidth = tester.getSize(sidePanel).width;
+    final gridWidth = tester.getSize(gridArea).width;
+    expect(sideWidth / (sideWidth + gridWidth), closeTo(0.25, 0.001));
+    expect(gridWidth / (sideWidth + gridWidth), closeTo(0.75, 0.001));
+
     expect(encoder.jobs, hasLength(3));
     expect(encoder.jobs.map((job) => job.targetBitrate), [
       3000000,
@@ -299,10 +321,15 @@ void main() {
       final encoder = FakePreviewClipEncoder();
       final files = FakePreviewFileStore();
 
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(480, 900);
+
       addTearDown(() async {
         messenger.setMockMethodCallHandler(SystemChannels.platform, null);
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
         await platform.close();
         VideoPlayerPlatform.instance = previous;
       });
@@ -352,6 +379,9 @@ void main() {
 
       await _tapVisible(tester, find.text('生成预览'));
       await _pumpUntil(tester, find.text('原始 · 12.0 Mbps'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('preview-side-panel')), findsNothing);
+      expect(find.widgetWithText(AppBar, '效果预览'), findsOneWidget);
       for (var i = 0; i < 4; i++) {
         final size = tester.getSize(_tile(i));
         expect(
@@ -443,7 +473,13 @@ void main() {
     await _tapVisible(tester, find.text('重试失败项 (1)'));
     await _pumpUntil(tester, find.text(_clipLabels.last));
     expect(find.byType(PreviewEffectPage), findsOneWidget);
-    expect(find.widgetWithText(AppBar, '效果预览'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('preview-side-panel')),
+        matching: find.text('效果预览'),
+      ),
+      findsOneWidget,
+    );
 
     expect(encoder.jobs, hasLength(4));
     expect(encoder.jobs.last.targetBitrate, 3000000);
